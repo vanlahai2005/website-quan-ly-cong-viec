@@ -5,12 +5,8 @@ import {
   Check,
   Clock,
   Edit3,
-  Pause,
-  Play,
   Plus,
   Repeat,
-  RotateCcw,
-  Square,
   Trash2,
   X,
 } from 'lucide-react';
@@ -26,12 +22,13 @@ import type {
   TimeLog,
   TimePlan,
 } from '../types/models';
-import { formatElapsed } from '../utils/countdown';
 import { formatRecurrenceLabel } from '../utils/recurrence';
 import {
   formatHours,
+  getTodayStr,
   isPlanUnfulfilled,
   isTaskOverdue,
+  newId,
 } from '../utils/tasklog';
 import { CountdownBadge } from './CountdownBadge';
 import { LinkManager } from './LinkManager';
@@ -69,29 +66,14 @@ export function TaskDetailPanel({
   onOpenLogModal,
   onOpenPlanModal,
 }: TaskDetailPanelProps) {
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [accumulatedSec, setAccumulatedSec] = useState(0);
-  const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
-  const [tickMs, setTickMs] = useState(() => Date.now());
+  const [quickHoursInput, setQuickHoursInput] = useState('');
+  const [quickHoursError, setQuickHoursError] = useState('');
   const [deleteScopeOpen, setDeleteScopeOpen] = useState(false);
 
   useEffect(() => {
-    setTimerRunning(false);
-    setAccumulatedSec(0);
-    setStartedAtMs(null);
+    setQuickHoursInput('');
+    setQuickHoursError('');
   }, [task?.id]);
-
-  useEffect(() => {
-    if (!timerRunning) return;
-    const id = window.setInterval(() => setTickMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [timerRunning]);
-
-  const elapsedSec =
-    accumulatedSec +
-    (timerRunning && startedAtMs !== null
-      ? Math.max(0, Math.floor((tickMs - startedAtMs) / 1000))
-      : 0);
 
   if (!task) {
     return (
@@ -282,80 +264,86 @@ export function TaskDetailPanel({
           )}
         </div>
 
-        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Bấm giờ làm việc
-            </span>
-            <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
-              {formatElapsed(elapsedSec)}
-            </span>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const raw = quickHoursInput.trim().toLowerCase().replace(',', '.');
+            if (!raw) {
+              setQuickHoursError('Vui lòng nhập số giờ (vd: 1.5 hoặc 1h30).');
+              return;
+            }
+            let hours = NaN;
+            const hmMatch = raw.match(/^(\d+(?:\.\d+)?)\s*h\s*(\d+)?\s*[mp]?$/);
+            const mOnlyMatch = raw.match(/^(\d+(?:\.\d+)?)\s*[mp]$/);
+            if (hmMatch) {
+              hours = Number(hmMatch[1]) + (hmMatch[2] ? Number(hmMatch[2]) / 60 : 0);
+            } else if (mOnlyMatch) {
+              hours = Number(mOnlyMatch[1]) / 60;
+            } else {
+              hours = Number(raw);
+            }
+
+            if (Number.isNaN(hours) || hours <= 0) {
+              setQuickHoursError('Thời gian phải lớn hơn 0 (vd: 1.5, 1h30, 45p).');
+              return;
+            }
+
+            const today = getTodayStr();
+            const existingToday = allLogs
+              .filter((l) => l.workDate === today)
+              .reduce((s, l) => s + l.hours, 0);
+            if (existingToday + hours > 24) {
+              setQuickHoursError(
+                `Hôm nay đã ghi ${formatHours(existingToday)}. Tổng không vượt quá 24h (BR-03).`,
+              );
+              return;
+            }
+
+            const rounded = Math.round(hours * 100) / 100;
+            const now = new Date().toISOString();
+            await db.timeLogs.add({
+              id: newId('log'),
+              taskId: task.id,
+              workDate: today,
+              hours: rounded,
+              createdAt: now,
+            });
+            if (task.status === 'TODO') {
+              await db.tasks.update(task.id, {
+                status: 'DOING',
+                updatedAt: now,
+              });
+            }
+            setQuickHoursInput('');
+            setQuickHoursError('');
+          }}
+          className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-2"
+        >
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Thời gian đã hoàn thành
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={quickHoursInput}
+              onChange={(e) => {
+                setQuickHoursInput(e.target.value);
+                if (quickHoursError) setQuickHoursError('');
+              }}
+              placeholder="VD: 1.5 hoặc 1h30, 45p"
+              className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <button
+              type="submit"
+              className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 shrink-0 cursor-pointer"
+            >
+              Lưu
+            </button>
           </div>
-          <div className="flex items-center gap-1.5">
-            {!timerRunning ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const nowMs = Date.now();
-                  setStartedAtMs(nowMs);
-                  setTickMs(nowMs);
-                  setTimerRunning(true);
-                }}
-                className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5" />
-                {elapsedSec > 0 ? 'Tiếp tục' : 'Bắt đầu'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setAccumulatedSec(elapsedSec);
-                  setStartedAtMs(null);
-                  setTimerRunning(false);
-                }}
-                className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-medium hover:bg-amber-600 cursor-pointer"
-              >
-                <Pause className="w-3.5 h-3.5" />
-                Tạm dừng
-              </button>
-            )}
-            {elapsedSec > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const hours = Math.max(
-                      0.02,
-                      Math.round((elapsedSec / 3600) * 100) / 100,
-                    );
-                    setTimerRunning(false);
-                    setAccumulatedSec(0);
-                    setStartedAtMs(null);
-                    onOpenLogModal(task.id, { hours });
-                  }}
-                  title="Lưu thời gian đã bấm vào nhật ký giờ"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 cursor-pointer"
-                >
-                  <Square className="w-3 h-3" />
-                  Lưu
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTimerRunning(false);
-                    setAccumulatedSec(0);
-                    setStartedAtMs(null);
-                  }}
-                  title="Đặt lại đồng hồ"
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+          {quickHoursError && (
+            <p className="text-[11px] text-red-500">{quickHoursError}</p>
+          )}
+        </form>
 
         <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
           {task.startDate && (
