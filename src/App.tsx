@@ -1,7 +1,7 @@
 import type { User } from '@supabase/supabase-js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AuthModal } from './components/AuthModal';
+import { LoginPage } from './components/LoginPage';
 import { ProjectModal } from './components/ProjectModal';
 import { ProjectView } from './components/ProjectView';
 import { SettingsView } from './components/SettingsView';
@@ -13,7 +13,7 @@ import { TimeLogModal } from './components/TimeLogModal';
 import { TimePlanModal } from './components/TimePlanModal';
 import { TodayView } from './components/TodayView';
 import { db } from './db/database';
-import { supabase } from './lib/supabase';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
 import type {
   Project,
   Task,
@@ -62,8 +62,8 @@ export function App() {
     editingPlan?: TimePlan | null;
   }>({});
 
-  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authChecking, setAuthChecking] = useState(() => isSupabaseConfigured);
   const [syncing, setSyncing] = useState(false);
   const syncInitializedRef = useRef(false);
 
@@ -90,10 +90,14 @@ export function App() {
 
   // Supabase Auth listener + initial sync
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) {
+      setAuthChecking(false);
+      return;
+    }
     void supabase.auth.getSession().then(async ({ data }) => {
       const user = data.session?.user ?? null;
       setAuthUser(user);
+      setAuthChecking(false);
       if (user) {
         setSyncing(true);
         try {
@@ -149,6 +153,7 @@ export function App() {
 
   // Keyboard shortcuts: N (new task), L (log time), P (plan time), / (search)
   useEffect(() => {
+    if (isSupabaseConfigured && !authUser) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isTyping =
@@ -184,7 +189,7 @@ export function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeView, selectedTaskId]);
+  }, [activeView, selectedTaskId, authUser]);
 
   const handleToggleTaskStatus = async (task: Task, nextStatus: TaskStatus) => {
     await db.tasks.update(task.id, {
@@ -278,7 +283,7 @@ export function App() {
           hasAnyProjects={allProjects.length > 0}
           userEmail={authUser?.email}
           syncing={syncing}
-          onOpenAuth={() => setAuthModalOpen(true)}
+          onOpenAuth={() => {}}
           onSyncNow={syncNow}
           onSignOut={async () => {
             if (supabase) await supabase.auth.signOut();
@@ -336,6 +341,18 @@ export function App() {
     );
   };
 
+  if (authChecking) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-sm text-slate-500">
+        Đang kiểm tra đăng nhập...
+      </div>
+    );
+  }
+
+  if (isSupabaseConfigured && !authUser) {
+    return <LoginPage />;
+  }
+
   return (
     <div className="h-screen w-screen overflow-hidden flex bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <Sidebar
@@ -352,7 +369,9 @@ export function App() {
         }}
         userEmail={authUser?.email}
         syncing={syncing}
-        onOpenAuth={() => setAuthModalOpen(true)}
+        onSignOut={async () => {
+          if (supabase) await supabase.auth.signOut();
+        }}
       />
 
       <main className="flex-1 overflow-y-auto p-6 min-w-0">
@@ -434,11 +453,6 @@ export function App() {
         defaultTaskId={planModalConfig.taskId}
         editingPlan={planModalConfig.editingPlan}
         onClose={() => setPlanModalOpen(false)}
-      />
-
-      <AuthModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
       />
     </div>
   );
