@@ -11,7 +11,8 @@ import type {
   TaskStatus,
 } from '../types/models';
 import {
-  generateOccurrenceDates,
+  getFirstOccurrenceDate,
+  spawnNextOccurrenceIfNeeded,
   WEEKDAY_OPTIONS,
 } from '../utils/recurrence';
 import { getTodayStr, newId } from '../utils/tasklog';
@@ -183,6 +184,10 @@ export function TaskModal({
       });
 
       if (editingTask.status !== 'DONE' && status === 'DONE') {
+        const updatedTask = await db.tasks.get(editingTask.id);
+        if (updatedTask) {
+          await spawnNextOccurrenceIfNeeded(updatedTask);
+        }
         const today = getTodayStr();
         const futurePlans = await db.timePlans
           .where('taskId')
@@ -272,19 +277,20 @@ export function TaskModal({
       return;
     }
 
-    // Tạo chuỗi task lặp lại giống Google Calendar
+    // Chỉ tạo 1 task cho kỳ gần nhất; khi hoàn thành mới tự sinh kỳ tiếp theo
     const anchorDate = dueDate || startDate || getTodayStr();
-    const occurrenceDates = generateOccurrenceDates(anchorDate, rule);
+    const firstDate = getFirstOccurrenceDate(anchorDate, rule) ?? anchorDate;
     const groupId = newId('rec');
+    const id = newId('task');
 
-    const newTasks: Task[] = occurrenceDates.map((d, idx) => ({
-      id: newId('task'),
+    const newTask: Task = {
+      id,
       projectId,
       title: trimmedTitle,
       priority,
-      status: idx === 0 ? status : 'TODO',
-      startDate: startDate ? d : undefined,
-      dueDate: d,
+      status,
+      startDate: startDate ? firstDate : undefined,
+      dueDate: firstDate,
       dueTime: dueTime || '23:59',
       estimateHours: est,
       note: note.trim() || undefined,
@@ -292,12 +298,13 @@ export function TaskModal({
       recurrenceGroupId: groupId,
       createdAt: now,
       updatedAt: now,
-    }));
+    };
 
-    await db.tasks.bulkAdd(newTasks);
-    if (newTasks[0]) {
-      onSaved?.(newTasks[0].id);
+    await db.tasks.add(newTask);
+    if (status === 'DONE') {
+      await spawnNextOccurrenceIfNeeded(newTask);
     }
+    onSaved?.(id);
     onClose();
   };
 

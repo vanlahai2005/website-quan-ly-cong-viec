@@ -18,7 +18,10 @@ import type {
   TimeLog,
   TimePlan,
 } from './types/models';
-import { extendContinuousRecurrences } from './utils/recurrence';
+import {
+  deduplicateFutureRecurringTasks,
+  spawnNextOccurrenceIfNeeded,
+} from './utils/recurrence';
 import { getTodayStr } from './utils/tasklog';
 
 export function App() {
@@ -60,7 +63,7 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    void extendContinuousRecurrences();
+    void deduplicateFutureRecurringTasks();
   }, []);
 
   const allProjects = useLiveQuery(() => db.projects.toArray(), [], []);
@@ -118,8 +121,10 @@ export function App() {
       updatedAt: new Date().toISOString(),
     });
 
-    // BR-06: Khi task chuyển sang Hoàn thành, hỏi để xoá kế hoạch tương lai
+    // Khi hoàn thành task lặp lại, tự động sinh kỳ tiếp theo
     if (task.status !== 'DONE' && nextStatus === 'DONE') {
+      await spawnNextOccurrenceIfNeeded(task);
+
       const today = getTodayStr();
       const futurePlans = timePlans.filter(
         (p) => p.taskId === task.id && p.planDate > today,

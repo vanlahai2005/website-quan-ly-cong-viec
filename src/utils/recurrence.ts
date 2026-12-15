@@ -28,117 +28,133 @@ export function formatRecurrenceLabel(rule?: RecurrenceRule): string | null {
   return null;
 }
 
-export function generateOccurrenceDates(
+export function getFirstOccurrenceDate(
   anchorDateStr: string,
   rule: RecurrenceRule,
-  maxDaysAhead = 90,
-  maxCount = 60,
-): string[] {
-  if (rule.frequency === 'NONE') return [anchorDateStr];
-
+): string | null {
+  if (rule.frequency === 'NONE') return anchorDateStr;
   const anchor = new Date(`${anchorDateStr}T00:00:00`);
   const limitDate = rule.untilDate
     ? new Date(`${rule.untilDate}T00:00:00`)
-    : addDays(anchor, maxDaysAhead);
+    : null;
+  if (limitDate && limitDate < anchor) return null;
 
-  if (limitDate < anchor) return [];
-
-  const dates: string[] = [];
-
-  if (rule.frequency === 'DAILY') {
-    let cur = anchor;
-    while (cur <= limitDate && dates.length < maxCount) {
-      dates.push(format(cur, 'yyyy-MM-dd'));
-      cur = addDays(cur, 1);
-    }
-    return dates;
+  if (rule.frequency === 'DAILY' || rule.frequency === 'MONTHLY') {
+    return anchorDateStr;
   }
 
-  if (rule.frequency === 'MONTHLY') {
-    let cur = anchor;
-    let step = 0;
-    while (cur <= limitDate && dates.length < maxCount) {
-      dates.push(format(cur, 'yyyy-MM-dd'));
-      step += 1;
-      cur = addMonths(anchor, step);
-    }
-    return dates;
-  }
-
-  // WEEKLY
   const targetWeekdays =
     rule.weekdays && rule.weekdays.length > 0
       ? new Set(rule.weekdays)
       : new Set([getDay(anchor)]);
 
-  let cur = anchor;
-  while (cur <= limitDate && dates.length < maxCount) {
-    if (targetWeekdays.has(getDay(cur))) {
-      dates.push(format(cur, 'yyyy-MM-dd'));
+  for (let i = 0; i < 7; i++) {
+    const candidate = addDays(anchor, i);
+    if (limitDate && candidate > limitDate) return null;
+    if (targetWeekdays.has(getDay(candidate))) {
+      return format(candidate, 'yyyy-MM-dd');
     }
-    cur = addDays(cur, 1);
   }
-  return dates;
+  return anchorDateStr;
 }
 
-export async function extendContinuousRecurrences(): Promise<void> {
-  const allTasks = await db.tasks.toArray();
-  const todayStr = getTodayStr();
-  const horizonStr = format(addDays(new Date(), 60), 'yyyy-MM-dd');
-  const targetEndStr = format(addDays(new Date(), 90), 'yyyy-MM-dd');
+export function getNextOccurrenceDate(
+  currentDateStr: string,
+  rule: RecurrenceRule,
+): string | null {
+  if (rule.frequency === 'NONE') return null;
+  const current = new Date(`${currentDateStr}T00:00:00`);
+  const limitDate = rule.untilDate
+    ? new Date(`${rule.untilDate}T00:00:00`)
+    : null;
 
+  let next: Date | null = null;
+
+  if (rule.frequency === 'DAILY') {
+    next = addDays(current, 1);
+  } else if (rule.frequency === 'MONTHLY') {
+    next = addMonths(current, 1);
+  } else {
+    const targetWeekdays =
+      rule.weekdays && rule.weekdays.length > 0
+        ? new Set(rule.weekdays)
+        : new Set([getDay(current)]);
+
+    for (let i = 1; i <= 7; i++) {
+      const candidate = addDays(current, i);
+      if (targetWeekdays.has(getDay(candidate))) {
+        next = candidate;
+        break;
+      }
+    }
+  }
+
+  if (!next) return null;
+  if (limitDate && next > limitDate) return null;
+  return format(next, 'yyyy-MM-dd');
+}
+
+export async function spawnNextOccurrenceIfNeeded(task: Task): Promise<void> {
+  if (
+    !task.recurrence ||
+    task.recurrence.frequency === 'NONE' ||
+    !task.recurrenceGroupId
+  ) {
+    return;
+  }
+
+  const baseDate = task.dueDate || task.startDate || getTodayStr();
+  const nextDate = getNextOccurrenceDate(baseDate, task.recurrence);
+  if (!nextDate) return;
+
+  // Tránh tạo trùng nếu kỳ tiếp theo đã tồn tại
+  const existing = await db.tasks
+    .filter(
+      (t) =>
+        t.recurrenceGroupId === task.recurrenceGroupId &&
+        t.dueDate === nextDate,
+    )
+    .count();
+  if (existing > 0) return;
+
+  const now = new Date().toISOString();
+  await db.tasks.add({
+    ...task,
+    id: newId('task'),
+    status: 'TODO',
+    startDate: task.startDate ? nextDate : undefined,
+    dueDate: nextDate,
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
+// Dọn các bản sao tương lai chưa làm (TODO) nếu trước đó từng sinh hàng loạt
+export async function deduplicateFutureRecurringTasks(): Promise<void> {
+  const allTasks = await db.tasks.toArray();
   const groups = new Map<string, Task[]>();
+
   for (const t of allTasks) {
-    if (
-      t.recurrenceGroupId &&
-      t.recurrence &&
-      t.recurrence.frequency !== 'NONE' &&
-      !t.recurrence.untilDate
-    ) {
+    if (t.recurrenceGroupId && t.status === 'TODO') {
       const list = groups.get(t.recurrenceGroupId) ?? [];
       list.push(t);
       groups.set(t.recurrenceGroupId, list);
     }
   }
 
-  const toAdd: Task[] = [];
-  const now = new Date().toISOString();
-
-  for (const [groupId, groupTasks] of groups.entries()) {
+  const idsToDelete: string[] = [];
+  for (const groupTasks of groups.values()) {
+    if (groupTasks.length <= 1) continue;
     const sorted = [...groupTasks].sort((a, b) =>
       (a.dueDate ?? '').localeCompare(b.dueDate ?? ''),
     );
-    const latest = sorted[sorted.length - 1];
-    if (!latest?.dueDate || latest.dueDate >= horizonStr) continue;
-
-    const existingDates = new Set(groupTasks.map((t) => t.dueDate));
-    const startFrom = format(
-      addDays(new Date(`${latest.dueDate}T00:00:00`), 1),
-      'yyyy-MM-dd',
-    );
-    const baseStart = startFrom < todayStr ? todayStr : startFrom;
-    const rule = latest.recurrence!;
-    const dates = generateOccurrenceDates(baseStart, {
-      ...rule,
-      untilDate: targetEndStr,
-    });
-
-    for (const d of dates) {
-      if (existingDates.has(d)) continue;
-      toAdd.push({
-        ...latest,
-        id: newId('task'),
-        status: 'TODO',
-        dueDate: d,
-        startDate: latest.startDate ? d : undefined,
-        recurrenceGroupId: groupId,
-        createdAt: now,
-        updatedAt: now,
-      });
+    // Giữ lại duy nhất task gần nhất (index 0), xoá các bản tương lai dư thừa
+    for (let i = 1; i < sorted.length; i++) {
+      idsToDelete.push(sorted[i].id);
     }
   }
 
-  if (toAdd.length > 0) {
-    await db.tasks.bulkAdd(toAdd);
+  if (idsToDelete.length > 0) {
+    await db.tasks.bulkDelete(idsToDelete);
   }
 }
