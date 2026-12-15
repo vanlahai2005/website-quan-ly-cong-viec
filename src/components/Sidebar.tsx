@@ -1,6 +1,8 @@
 import {
   BarChart3,
   CalendarCheck2,
+  Cloud,
+  CloudOff,
   FolderKanban,
   Moon,
   Plus,
@@ -22,6 +24,9 @@ interface SidebarProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onAddProject: () => void;
+  userEmail?: string | null;
+  syncing?: boolean;
+  onOpenAuth: () => void;
 }
 
 export function Sidebar({
@@ -31,6 +36,9 @@ export function Sidebar({
   theme,
   onToggleTheme,
   onAddProject,
+  userEmail,
+  syncing,
+  onOpenAuth,
 }: SidebarProps) {
   const navBtnClass = (isActive: boolean) =>
     `w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
@@ -130,7 +138,29 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="p-3 border-t border-slate-200 dark:border-slate-800">
+      <div className="p-3 border-t border-slate-200 dark:border-slate-800 space-y-1">
+        <button
+          type="button"
+          onClick={onOpenAuth}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 cursor-pointer"
+        >
+          {userEmail ? (
+            <>
+              <Cloud className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span className="truncate flex-1 text-left">
+                {syncing ? 'Đang đồng bộ...' : userEmail}
+              </span>
+            </>
+          ) : (
+            <>
+              <CloudOff className="w-4 h-4 text-slate-400 shrink-0" />
+              <span className="truncate flex-1 text-left">
+                Đăng nhập Supabase
+              </span>
+            </>
+          )}
+        </button>
+
         <button
           type="button"
           onClick={() => onSelectView({ kind: 'settings' })}

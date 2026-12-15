@@ -1,15 +1,19 @@
 import { differenceInDays } from 'date-fns';
 import {
   ArchiveRestore,
+  Cloud,
   Database,
   Download,
+  LogOut,
   Moon,
+  RefreshCw,
   Sun,
   Upload,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { db } from '../db/database';
 import { seedSampleData } from '../db/seed';
+import { isSupabaseConfigured } from '../lib/supabase';
 import type { AppSettings, Project } from '../types/models';
 import { exportBackupFile, importBackupFile } from '../utils/backup';
 
@@ -19,6 +23,11 @@ interface SettingsViewProps {
   settings?: AppSettings;
   archivedProjects: Project[];
   hasAnyProjects: boolean;
+  userEmail?: string | null;
+  syncing?: boolean;
+  onOpenAuth: () => void;
+  onSyncNow: () => Promise<void>;
+  onSignOut: () => Promise<void>;
 }
 
 export function SettingsView({
@@ -27,6 +36,11 @@ export function SettingsView({
   settings,
   archivedProjects,
   hasAnyProjects,
+  userEmail,
+  syncing,
+  onOpenAuth,
+  onSyncNow,
+  onSignOut,
 }: SettingsViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [message, setMessage] = useState('');
@@ -71,6 +85,59 @@ export function SettingsView({
       <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
         Cài đặt &amp; Sao lưu
       </h1>
+
+      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-3">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              Đồng bộ đám mây Supabase (F12)
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {!isSupabaseConfigured
+                ? 'Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_PUBLISHABLE_KEY.'
+                : userEmail
+                  ? `Đang đăng nhập: ${userEmail}`
+                  : 'Đăng nhập để đồng bộ dữ liệu lên Postgres Supabase.'}
+            </p>
+          </div>
+          {isSupabaseConfigured && (
+            <div className="flex items-center gap-2 shrink-0">
+              {userEmail ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={syncing}
+                    onClick={() => void onSyncNow()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`}
+                    />
+                    {syncing ? 'Đang đồng bộ...' : 'Đồng bộ ngay'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onSignOut()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Đăng xuất
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 cursor-pointer"
+                >
+                  Đăng nhập / Đăng ký
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
 
       {needsBackupReminder && (
         <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-200">

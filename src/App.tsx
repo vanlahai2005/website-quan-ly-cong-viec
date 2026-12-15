@@ -1,5 +1,7 @@
+import type { User } from '@supabase/supabase-js';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AuthModal } from './components/AuthModal';
 import { ProjectModal } from './components/ProjectModal';
 import { ProjectView } from './components/ProjectView';
 import { SettingsView } from './components/SettingsView';
@@ -11,6 +13,7 @@ import { TimeLogModal } from './components/TimeLogModal';
 import { TimePlanModal } from './components/TimePlanModal';
 import { TodayView } from './components/TodayView';
 import { db } from './db/database';
+import { supabase } from './lib/supabase';
 import type {
   Project,
   Task,
@@ -22,6 +25,10 @@ import {
   deduplicateFutureRecurringTasks,
   spawnNextOccurrenceIfNeeded,
 } from './utils/recurrence';
+import {
+  initialSyncOnSignIn,
+  pushLocalToSupabase,
+} from './utils/supabaseSync';
 import { getTodayStr } from './utils/tasklog';
 
 export function App() {
@@ -55,6 +62,11 @@ export function App() {
     editingPlan?: TimePlan | null;
   }>({});
 
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const syncInitializedRef = useRef(false);
+
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -75,6 +87,65 @@ export function App() {
   const timeLogs = useLiveQuery(() => db.timeLogs.toArray(), [], []);
   const links = useLiveQuery(() => db.links.toArray(), [], []);
   const appSettings = useLiveQuery(() => db.settings.get('app-settings'), []);
+
+  // Supabase Auth listener + initial sync
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.auth.getSession().then(async ({ data }) => {
+      const user = data.session?.user ?? null;
+      setAuthUser(user);
+      if (user) {
+        setSyncing(true);
+        try {
+          await initialSyncOnSignIn(user.id);
+        } finally {
+          setSyncing(false);
+          syncInitializedRef.current = true;
+        }
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        const user = session?.user ?? null;
+        setAuthUser(user);
+        if (user) {
+          setSyncing(true);
+          try {
+            await initialSyncOnSignIn(user.id);
+          } finally {
+            setSyncing(false);
+            syncInitializedRef.current = true;
+          }
+        } else {
+          syncInitializedRef.current = false;
+        }
+      },
+    );
+
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  const syncNow = useCallback(async () => {
+    if (!authUser) return;
+    setSyncing(true);
+    try {
+      await pushLocalToSupabase(authUser.id);
+    } finally {
+      setSyncing(false);
+    }
+  }, [authUser]);
+
+  // Tự động đồng bộ mỗi khi dữ liệu local thay đổi (debounce 1.2s)
+  useEffect(() => {
+    if (!authUser || !syncInitializedRef.current) return;
+    const timer = window.setTimeout(() => {
+      void syncNow();
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [authUser, allProjects, tasks, timePlans, timeLogs, links, syncNow]);
 
   // Keyboard shortcuts: N (new task), L (log time), P (plan time), / (search)
   useEffect(() => {
@@ -205,6 +276,13 @@ export function App() {
           settings={appSettings}
           archivedProjects={archivedProjects}
           hasAnyProjects={allProjects.length > 0}
+          userEmail={authUser?.email}
+          syncing={syncing}
+          onOpenAuth={() => setAuthModalOpen(true)}
+          onSyncNow={syncNow}
+          onSignOut={async () => {
+            if (supabase) await supabase.auth.signOut();
+          }}
         />
       );
     }
@@ -272,6 +350,9 @@ export function App() {
           setEditingProject(null);
           setProjectModalOpen(true);
         }}
+        userEmail={authUser?.email}
+        syncing={syncing}
+        onOpenAuth={() => setAuthModalOpen(true)}
       />
 
       <main className="flex-1 overflow-y-auto p-6 min-w-0">
@@ -353,6 +434,11 @@ export function App() {
         defaultTaskId={planModalConfig.taskId}
         editingPlan={planModalConfig.editingPlan}
         onClose={() => setPlanModalOpen(false)}
+      />
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
       />
     </div>
   );
