@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   Check,
   Clock,
+  Edit3,
   Flame,
   Plus,
 } from 'lucide-react';
@@ -80,7 +81,7 @@ export function TodayView({
   // Gộp kế hoạch hôm nay theo từng task chưa hoàn thành (hiển thị đúng số task cần làm)
   const todayPlannedByTask = new Map<
     string,
-    { task: Task; totalPlannedHours: number; firstPlanId: string }
+    { task: Task; totalPlannedHours: number; firstPlan: TimePlan }
   >();
   for (const plan of todayPlans) {
     const task = taskMap.get(plan.taskId);
@@ -92,7 +93,7 @@ export function TodayView({
       todayPlannedByTask.set(task.id, {
         task,
         totalPlannedHours: plan.hours,
-        firstPlanId: plan.id,
+        firstPlan: plan,
       });
     }
   }
@@ -209,7 +210,7 @@ export function TodayView({
           </div>
         ) : (
           <div className="space-y-2">
-            {todayPlanItems.map(({ task, totalPlannedHours, firstPlanId }) => {
+            {todayPlanItems.map(({ task, totalPlannedHours, firstPlan }) => {
               const proj = projectMap.get(task.projectId);
               const priority = PRIORITY_CONFIG[task.priority];
               const doneToday = loggedTodayByTask.get(task.id) ?? 0;
@@ -249,21 +250,34 @@ export function TodayView({
                       </span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenLogModal(task.id, {
-                        workDate: todayStr,
-                        hours: totalPlannedHours,
-                        planId: firstPlanId,
-                      });
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 text-xs font-medium hover:bg-emerald-600/20 shrink-0 cursor-pointer"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    Đã làm theo kế hoạch
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenPlanModal(task.id, { editingPlan: firstPlan });
+                      }}
+                      title="Sửa kế hoạch giờ"
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenLogModal(task.id, {
+                          workDate: todayStr,
+                          hours: totalPlannedHours,
+                          planId: firstPlan.id,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 text-xs font-medium hover:bg-emerald-600/20 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      Đã làm theo kế hoạch
+                    </button>
+                  </div>
                 </div>
               );
             })}

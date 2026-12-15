@@ -10,6 +10,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Edit3,
   Plus,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -216,21 +217,34 @@ export function WeekView({
                           </span>
                         </span>
                         {!isPast && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onOpenLogModal(task.id, {
-                                workDate: plan.planDate,
-                                hours: plan.hours,
-                                planId: plan.id,
-                              });
-                            }}
-                            title="Đã làm theo kế hoạch"
-                            className="p-0.5 rounded text-emerald-600 hover:bg-emerald-500/15 cursor-pointer"
-                          >
-                            <Check className="w-3 h-3" />
-                          </button>
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenPlanModal(task.id, { editingPlan: plan });
+                              }}
+                              title="Sửa kế hoạch"
+                              className="p-0.5 rounded text-slate-400 hover:text-blue-600 cursor-pointer"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenLogModal(task.id, {
+                                  workDate: plan.planDate,
+                                  hours: plan.hours,
+                                  planId: plan.id,
+                                });
+                              }}
+                              title="Đã làm theo kế hoạch"
+                              className="p-0.5 rounded text-emerald-600 hover:bg-emerald-500/15 cursor-pointer"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>
