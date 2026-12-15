@@ -114,7 +114,7 @@ export function TimePlanModal({
     (Number(hoursPart) || 0) + (Number(minutesPart) || 0) / 60;
 
   const computeTargetDates = (): string[] => {
-    if (editingPlan || frequency === 'NONE') {
+    if (frequency === 'NONE') {
       return [planDate];
     }
     const start = new Date(`${planDate}T00:00:00`);
@@ -161,11 +161,11 @@ export function TimePlanModal({
       setError('Số giờ dự định phải lớn hơn 0.');
       return;
     }
-    if (!editingPlan && frequency === 'WEEKLY' && weekdays.length === 0) {
+    if (frequency === 'WEEKLY' && weekdays.length === 0) {
       setError('Vui lòng chọn ít nhất 1 thứ trong tuần.');
       return;
     }
-    if (!editingPlan && frequency !== 'NONE' && untilDate && untilDate < planDate) {
+    if (frequency !== 'NONE' && untilDate && untilDate < planDate) {
       setError('Ngày kết thúc lặp lại phải từ ngày bắt đầu trở đi.');
       return;
     }
@@ -178,6 +178,12 @@ export function TimePlanModal({
 
     const allExistingPlans = await db.timePlans.toArray();
     for (const d of targetDates) {
+      const hasSameTaskOnDate =
+        editingPlan &&
+        d !== planDate &&
+        allExistingPlans.some((p) => p.taskId === taskId && p.planDate === d);
+      if (hasSameTaskOnDate) continue;
+
       const otherHours = allExistingPlans
         .filter((p) => p.planDate === d && p.id !== editingPlan?.id)
         .reduce((sum, p) => sum + p.hours, 0);
@@ -197,6 +203,26 @@ export function TimePlanModal({
         planDate,
         hours: roundedHours,
       });
+
+      if (frequency !== 'NONE') {
+        const extraDates = targetDates.filter(
+          (d) =>
+            d !== planDate &&
+            !allExistingPlans.some((p) => p.taskId === taskId && p.planDate === d),
+        );
+        if (extraDates.length > 0) {
+          const now = new Date().toISOString();
+          await db.timePlans.bulkAdd(
+            extraDates.map((d) => ({
+              id: newId('plan'),
+              taskId,
+              planDate: d,
+              hours: roundedHours,
+              createdAt: now,
+            })),
+          );
+        }
+      }
     } else {
       const now = new Date().toISOString();
       await db.timePlans.bulkAdd(
@@ -306,65 +332,63 @@ export function TimePlanModal({
           </div>
         </div>
 
-        {!editingPlan && (
-          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
-                <Repeat className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                Lặp lại kế hoạch
-              </label>
-              <select
-                value={frequency}
-                onChange={(e) =>
-                  handleFrequencyChange(e.target.value as RecurrenceFrequency)
-                }
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-              >
-                <option value="NONE">Không lặp lại</option>
-                <option value="DAILY">Lặp trong ngày (hằng ngày)</option>
-                <option value="WEEKLY">Lặp trong tuần (chọn thứ)</option>
-                <option value="MONTHLY">Lặp trong tháng (hằng tháng)</option>
-              </select>
-            </div>
-
-            {frequency === 'WEEKLY' && (
-              <div className="flex flex-wrap gap-1.5">
-                {WEEKDAY_OPTIONS.map((w) => {
-                  const active = weekdays.includes(w.value);
-                  return (
-                    <button
-                      key={w.value}
-                      type="button"
-                      onClick={() => toggleWeekday(w.value)}
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium border cursor-pointer ${
-                        active
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {w.short}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {frequency !== 'NONE' && (
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="text-slate-600 dark:text-slate-400">
-                  Lặp đến ngày:
-                </span>
-                <input
-                  type="date"
-                  min={planDate || today}
-                  value={untilDate}
-                  onChange={(e) => setUntilDate(e.target.value)}
-                  className="px-2.5 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-              </div>
-            )}
+        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <Repeat className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              Lặp lại kế hoạch
+            </label>
+            <select
+              value={frequency}
+              onChange={(e) =>
+                handleFrequencyChange(e.target.value as RecurrenceFrequency)
+              }
+              className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+            >
+              <option value="NONE">Không lặp lại</option>
+              <option value="DAILY">Lặp trong ngày (hằng ngày)</option>
+              <option value="WEEKLY">Lặp trong tuần (chọn thứ)</option>
+              <option value="MONTHLY">Lặp trong tháng (hằng tháng)</option>
+            </select>
           </div>
-        )}
+
+          {frequency === 'WEEKLY' && (
+            <div className="flex flex-wrap gap-1.5">
+              {WEEKDAY_OPTIONS.map((w) => {
+                const active = weekdays.includes(w.value);
+                return (
+                  <button
+                    key={w.value}
+                    type="button"
+                    onClick={() => toggleWeekday(w.value)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium border cursor-pointer ${
+                      active
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {w.short}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {frequency !== 'NONE' && (
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="text-slate-600 dark:text-slate-400">
+                Lặp đến ngày:
+              </span>
+              <input
+                type="date"
+                min={planDate || today}
+                value={untilDate}
+                onChange={(e) => setUntilDate(e.target.value)}
+                className="px-2.5 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            </div>
+          )}
+        </div>
 
         {error && <p className="text-xs text-red-500">{error}</p>}
 
