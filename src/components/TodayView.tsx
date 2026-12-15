@@ -23,6 +23,7 @@ import {
   isTaskOverdue,
   sortTasks,
 } from '../utils/tasklog';
+import { CountdownBadge } from './CountdownBadge';
 import { TaskCard } from './TaskCard';
 
 interface TodayViewProps {
@@ -71,25 +72,42 @@ export function TodayView({
     }
   }
 
-  const todayPlans = timePlans
-    .filter((p) => p.planDate === todayStr)
-    .sort((a, b) => {
-      const ta = taskMap.get(a.taskId);
-      const tb = taskMap.get(b.taskId);
-      const da = ta ? getDeadlineSortKey(ta) : null;
-      const dbKey = tb ? getDeadlineSortKey(tb) : null;
-      if (da && dbKey && da !== dbKey) return da.localeCompare(dbKey);
-      if (da && !dbKey) return -1;
-      if (!da && dbKey) return 1;
-
-      const pa = ta ? PRIORITY_CONFIG[ta.priority].order : 99;
-      const pb = tb ? PRIORITY_CONFIG[tb.priority].order : 99;
-      if (pa !== pb) return pa - pb;
-      return a.createdAt.localeCompare(b.createdAt);
-    });
+  const todayPlans = timePlans.filter((p) => p.planDate === todayStr);
   const unfulfilledPlans = timePlans.filter((p) =>
     isPlanUnfulfilled(p, timeLogs, todayStr),
   );
+
+  // Gộp kế hoạch hôm nay theo từng task chưa hoàn thành (hiển thị đúng số task cần làm)
+  const todayPlannedByTask = new Map<
+    string,
+    { task: Task; totalPlannedHours: number; firstPlanId: string }
+  >();
+  for (const plan of todayPlans) {
+    const task = taskMap.get(plan.taskId);
+    if (!task || task.status === 'DONE') continue;
+    const existing = todayPlannedByTask.get(task.id);
+    if (existing) {
+      existing.totalPlannedHours += plan.hours;
+    } else {
+      todayPlannedByTask.set(task.id, {
+        task,
+        totalPlannedHours: plan.hours,
+        firstPlanId: plan.id,
+      });
+    }
+  }
+
+  const todayPlanItems = [...todayPlannedByTask.values()].sort((a, b) => {
+    const da = getDeadlineSortKey(a.task);
+    const dbKey = getDeadlineSortKey(b.task);
+    if (da && dbKey && da !== dbKey) return da.localeCompare(dbKey);
+    if (da && !dbKey) return -1;
+    if (!da && dbKey) return 1;
+    const pa = PRIORITY_CONFIG[a.task.priority].order;
+    const pb = PRIORITY_CONFIG[b.task.priority].order;
+    if (pa !== pb) return pa - pb;
+    return a.task.createdAt.localeCompare(b.task.createdAt);
+  });
 
   const plannedHoursToday = todayPlans.reduce((s, p) => s + p.hours, 0);
   const loggedHoursToday = timeLogs
@@ -186,28 +204,26 @@ export function TodayView({
       <section className="space-y-2.5">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
           <CalendarCheck className="w-4 h-4" />
-          Kế hoạch hôm nay ({todayPlans.length})
+          Kế hoạch hôm nay ({todayPlanItems.length} task)
         </h2>
-        {todayPlans.length === 0 ? (
+        {todayPlanItems.length === 0 ? (
           <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-            Chưa có kế hoạch giờ nào cho hôm nay. Bấm <strong>+ Kế hoạch</strong> (phím P) để lên lịch.
+            Không còn task kế hoạch nào cần làm hôm nay. Bấm <strong>+ Kế hoạch</strong> (phím P) để lên lịch.
           </div>
         ) : (
           <div className="space-y-2">
-            {todayPlans.map((plan) => {
-              const task = taskMap.get(plan.taskId);
-              if (!task) return null;
+            {todayPlanItems.map(({ task, totalPlannedHours, firstPlanId }) => {
               const proj = projectMap.get(task.projectId);
               const priority = PRIORITY_CONFIG[task.priority];
               const doneToday = loggedTodayByTask.get(task.id) ?? 0;
               return (
                 <div
-                  key={plan.id}
+                  key={task.id}
                   onClick={() => onSelectTask(task.id)}
                   className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-slate-300 dark:hover:border-slate-700 flex items-center justify-between gap-4 cursor-pointer"
                 >
                   <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
                         {task.title}
                       </span>
@@ -216,6 +232,7 @@ export function TodayView({
                       >
                         {priority.label}
                       </span>
+                      <CountdownBadge task={task} />
                     </div>
                     <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       {proj && (
@@ -228,7 +245,7 @@ export function TodayView({
                         </span>
                       )}
                       <span>
-                        · Kế hoạch: <strong>{formatHours(plan.hours)}</strong> · Đã làm hôm nay:{' '}
+                        · Kế hoạch: <strong>{formatHours(totalPlannedHours)}</strong> · Đã làm hôm nay:{' '}
                         <strong className="text-blue-600 dark:text-blue-400">
                           {formatHours(doneToday)}
                         </strong>
@@ -240,9 +257,9 @@ export function TodayView({
                     onClick={(e) => {
                       e.stopPropagation();
                       onOpenLogModal(task.id, {
-                        workDate: plan.planDate,
-                        hours: plan.hours,
-                        planId: plan.id,
+                        workDate: todayStr,
+                        hours: totalPlannedHours,
+                        planId: firstPlanId,
                       });
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 text-xs font-medium hover:bg-emerald-600/20 shrink-0 cursor-pointer"
