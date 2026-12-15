@@ -199,20 +199,22 @@ export function App() {
       updatedAt: new Date().toISOString(),
     });
 
-    // Khi hoàn thành task lặp lại, tự động sinh kỳ tiếp theo
+    // Khi hoàn thành task lặp lại, tự động sinh kỳ tiếp theo (và chuyển kế hoạch sau sang kỳ mới)
     if (task.status !== 'DONE' && nextStatus === 'DONE') {
       await spawnNextOccurrenceIfNeeded(task);
 
-      const today = getTodayStr();
-      const futurePlans = timePlans.filter(
-        (p) => p.taskId === task.id && p.planDate > today,
-      );
-      if (futurePlans.length > 0) {
-        const ok = window.confirm(
-          `Task "${task.title}" có ${futurePlans.length} kế hoạch giờ trong tương lai. Bạn có muốn xoá các kế hoạch đó không?`,
+      if (!task.recurrenceGroupId) {
+        const today = getTodayStr();
+        const futurePlans = timePlans.filter(
+          (p) => p.taskId === task.id && p.planDate > today,
         );
-        if (ok) {
-          await db.timePlans.bulkDelete(futurePlans.map((p) => p.id));
+        if (futurePlans.length > 0) {
+          const ok = window.confirm(
+            `Task "${task.title}" có ${futurePlans.length} kế hoạch giờ trong tương lai. Bạn có muốn xoá các kế hoạch đó không?`,
+          );
+          if (ok) {
+            await db.timePlans.bulkDelete(futurePlans.map((p) => p.id));
+          }
         }
       }
     }

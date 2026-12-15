@@ -118,15 +118,28 @@ export async function spawnNextOccurrenceIfNeeded(task: Task): Promise<void> {
   if (existing > 0) return;
 
   const now = new Date().toISOString();
+  const nextId = newId('task');
   await db.tasks.add({
     ...task,
-    id: newId('task'),
+    id: nextId,
     status: 'TODO',
     startDate: task.startDate ? nextDate : undefined,
     dueDate: nextDate,
     createdAt: now,
     updatedAt: now,
   });
+
+  // Chuyển các kế hoạch giờ của những ngày sau sang task kỳ tiếp theo
+  const futurePlans = await db.timePlans
+    .where('taskId')
+    .equals(task.id)
+    .and((p) => p.planDate > baseDate)
+    .toArray();
+  if (futurePlans.length > 0) {
+    await Promise.all(
+      futurePlans.map((p) => db.timePlans.update(p.id, { taskId: nextId })),
+    );
+  }
 }
 
 // Dọn các bản sao tương lai chưa làm (TODO) nếu trước đó từng sinh hàng loạt

@@ -188,18 +188,20 @@ export function TaskModal({
         if (updatedTask) {
           await spawnNextOccurrenceIfNeeded(updatedTask);
         }
-        const today = getTodayStr();
-        const futurePlans = await db.timePlans
-          .where('taskId')
-          .equals(editingTask.id)
-          .and((p) => p.planDate > today)
-          .toArray();
-        if (futurePlans.length > 0) {
-          const ok = window.confirm(
-            `Task này có ${futurePlans.length} kế hoạch giờ trong tương lai. Bạn có muốn xoá các kế hoạch đó không?`,
-          );
-          if (ok) {
-            await db.timePlans.bulkDelete(futurePlans.map((p) => p.id));
+        if (!editingTask.recurrenceGroupId) {
+          const today = getTodayStr();
+          const futurePlans = await db.timePlans
+            .where('taskId')
+            .equals(editingTask.id)
+            .and((p) => p.planDate > today)
+            .toArray();
+          if (futurePlans.length > 0) {
+            const ok = window.confirm(
+              `Task này có ${futurePlans.length} kế hoạch giờ trong tương lai. Bạn có muốn xoá các kế hoạch đó không?`,
+            );
+            if (ok) {
+              await db.timePlans.bulkDelete(futurePlans.map((p) => p.id));
+            }
           }
         }
       }
