@@ -1,6 +1,7 @@
-import { AlertTriangle, CheckCircle2, Circle, Clock } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, Clock, Repeat } from 'lucide-react';
 import { PRIORITY_CONFIG, STATUS_LABELS } from '../constants/priority';
 import type { Project, Task, TaskStatus } from '../types/models';
+import { formatRecurrenceLabel } from '../utils/recurrence';
 import { formatHours, isTaskOverdue } from '../utils/tasklog';
 import { CountdownBadge } from './CountdownBadge';
 
@@ -100,6 +101,12 @@ export function TaskCard({
                 <Clock className="w-3 h-3" />
                 {formatHours(loggedHours)}
                 {task.estimateHours ? ` / ${formatHours(task.estimateHours)}` : ''}
+              </span>
+            )}
+            {formatRecurrenceLabel(task.recurrence) && (
+              <span className="inline-flex items-center gap-1 text-purple-600 dark:text-purple-400">
+                <Repeat className="w-3 h-3" />
+                {formatRecurrenceLabel(task.recurrence)}
               </span>
             )}
           </div>

@@ -6,6 +6,14 @@ export type TaskStatus = 'TODO' | 'DOING' | 'DONE';
 
 export type LinkOwnerType = 'PROJECT' | 'TASK';
 
+export type RecurrenceFrequency = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+export interface RecurrenceRule {
+  frequency: RecurrenceFrequency;
+  weekdays?: number[]; // 0 (CN) .. 6 (T7)
+  untilDate?: string; // YYYY-MM-DD, bỏ trống = lặp liên tục
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -27,6 +35,8 @@ export interface Task {
   dueTime?: string; // HH:mm (mặc định 23:59 nếu chỉ chọn ngày)
   estimateHours?: number;
   note?: string;
+  recurrence?: RecurrenceRule;
+  recurrenceGroupId?: string;
   createdAt: string;
   updatedAt: string;
 }

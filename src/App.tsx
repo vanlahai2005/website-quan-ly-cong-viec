@@ -18,6 +18,7 @@ import type {
   TimeLog,
   TimePlan,
 } from './types/models';
+import { extendContinuousRecurrences } from './utils/recurrence';
 import { getTodayStr } from './utils/tasklog';
 
 export function App() {
@@ -57,6 +58,10 @@ export function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     localStorage.setItem('tasklog-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    void extendContinuousRecurrences();
+  }, []);
 
   const allProjects = useLiveQuery(() => db.projects.toArray(), [], []);
   const activeProjects = allProjects.filter((p) => !p.archived);

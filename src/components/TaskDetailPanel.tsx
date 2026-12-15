@@ -8,11 +8,13 @@ import {
   Pause,
   Play,
   Plus,
+  Repeat,
   RotateCcw,
   Square,
   Trash2,
   X,
 } from 'lucide-react';
+import { addDays, format } from 'date-fns';
 import { useEffect, useState } from 'react';
 import { PRIORITY_CONFIG, STATUS_LABELS } from '../constants/priority';
 import { db } from '../db/database';
@@ -25,6 +27,7 @@ import type {
   TimePlan,
 } from '../types/models';
 import { formatElapsed } from '../utils/countdown';
+import { formatRecurrenceLabel } from '../utils/recurrence';
 import {
   formatHours,
   isPlanUnfulfilled,
@@ -32,6 +35,10 @@ import {
 } from '../utils/tasklog';
 import { CountdownBadge } from './CountdownBadge';
 import { LinkManager } from './LinkManager';
+import {
+  RecurringScopeModal,
+  type RecurringScope,
+} from './RecurringScopeModal';
 
 interface TaskDetailPanelProps {
   task: Task | null;
@@ -66,6 +73,7 @@ export function TaskDetailPanel({
   const [accumulatedSec, setAccumulatedSec] = useState(0);
   const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
   const [tickMs, setTickMs] = useState(() => Date.now());
+  const [deleteScopeOpen, setDeleteScopeOpen] = useState(false);
 
   useEffect(() => {
     setTimerRunning(false);
@@ -110,24 +118,79 @@ export function TaskDetailPanel({
     a.planDate.localeCompare(b.planDate),
   );
 
-  const handleDeleteTask = async () => {
-    const ok = window.confirm(
-      `Xoá task "${task.title}" cùng toàn bộ nhật ký giờ và kế hoạch của task này?`,
-    );
-    if (!ok) return;
+  const deleteTasksByIds = async (taskIds: string[]) => {
+    if (taskIds.length === 0) return;
     await db.transaction(
       'rw',
       [db.tasks, db.timeLogs, db.timePlans, db.links],
       async () => {
-        await db.timeLogs.where('taskId').equals(task.id).delete();
-        await db.timePlans.where('taskId').equals(task.id).delete();
+        await db.timeLogs.where('taskId').anyOf(taskIds).delete();
+        await db.timePlans.where('taskId').anyOf(taskIds).delete();
         await db.links
-          .where('[ownerType+ownerId]')
-          .equals(['TASK', task.id])
+          .where('ownerId')
+          .anyOf(taskIds)
+          .and((l) => l.ownerType === 'TASK')
           .delete();
-        await db.tasks.delete(task.id);
+        await db.tasks.bulkDelete(taskIds);
       },
     );
+  };
+
+  const handleDeleteTask = async () => {
+    if (task.recurrenceGroupId) {
+      setDeleteScopeOpen(true);
+      return;
+    }
+    const ok = window.confirm(
+      `Xoá task "${task.title}" cùng toàn bộ nhật ký giờ và kế hoạch của task này?`,
+    );
+    if (!ok) return;
+    await deleteTasksByIds([task.id]);
+    onClose();
+  };
+
+  const handleConfirmDeleteRecurring = async (scope: RecurringScope) => {
+    setDeleteScopeOpen(false);
+    if (scope === 'THIS' || !task.recurrenceGroupId) {
+      await deleteTasksByIds([task.id]);
+      onClose();
+      return;
+    }
+
+    const groupTasks = await db.tasks
+      .filter((t) => t.recurrenceGroupId === task.recurrenceGroupId)
+      .toArray();
+
+    if (scope === 'ALL') {
+      await deleteTasksByIds(groupTasks.map((t) => t.id));
+      onClose();
+      return;
+    }
+
+    // FOLLOWING: xoá task này & các task sau, đồng thời chặn sinh tiếp cho các task trước
+    const toDelete = groupTasks.filter(
+      (t) => (t.dueDate ?? '') >= (task.dueDate ?? ''),
+    );
+    const earlier = groupTasks.filter(
+      (t) => (t.dueDate ?? '') < (task.dueDate ?? ''),
+    );
+    await deleteTasksByIds(toDelete.map((t) => t.id));
+
+    if (earlier.length > 0 && task.dueDate) {
+      const prevDay = format(
+        addDays(new Date(`${task.dueDate}T00:00:00`), -1),
+        'yyyy-MM-dd',
+      );
+      await Promise.all(
+        earlier.map((t) =>
+          t.recurrence
+            ? db.tasks.update(t.id, {
+                recurrence: { ...t.recurrence, untilDate: prevDay },
+              })
+            : Promise.resolve(),
+        ),
+      );
+    }
     onClose();
   };
 
@@ -211,6 +274,12 @@ export function TaskDetailPanel({
             </span>
           )}
           <CountdownBadge task={task} />
+          {formatRecurrenceLabel(task.recurrence) && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-purple-500/10 text-purple-700 dark:text-purple-300">
+              <Repeat className="w-3 h-3" />
+              {formatRecurrenceLabel(task.recurrence)}
+            </span>
+          )}
         </div>
 
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-2">
@@ -492,6 +561,14 @@ export function TaskDetailPanel({
           )}
         </section>
       </div>
+
+      <RecurringScopeModal
+        open={deleteScopeOpen}
+        mode="delete"
+        taskTitle={task.title}
+        onCancel={() => setDeleteScopeOpen(false)}
+        onConfirm={(scope) => void handleConfirmDeleteRecurring(scope)}
+      />
     </aside>
   );
 }
