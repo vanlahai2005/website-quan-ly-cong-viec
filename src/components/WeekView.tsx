@@ -15,7 +15,7 @@ import {
 import { useState } from 'react';
 import { PRIORITY_CONFIG } from '../constants/priority';
 import type { Project, Task, TimeLog, TimePlan } from '../types/models';
-import { formatHours, getTodayStr } from '../utils/tasklog';
+import { formatHours, getDeadlineSortKey, getTodayStr } from '../utils/tasklog';
 
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
@@ -134,6 +134,11 @@ export function WeekView({
             .sort((a, b) => {
               const ta = taskMap.get(a.taskId);
               const tb = taskMap.get(b.taskId);
+              const da = ta ? getDeadlineSortKey(ta) : null;
+              const dbKey = tb ? getDeadlineSortKey(tb) : null;
+              if (da && dbKey && da !== dbKey) return da.localeCompare(dbKey);
+              if (da && !dbKey) return -1;
+              if (!da && dbKey) return 1;
               const pa = ta ? PRIORITY_CONFIG[ta.priority].order : 99;
               const pb = tb ? PRIORITY_CONFIG[tb.priority].order : 99;
               return pa - pb;

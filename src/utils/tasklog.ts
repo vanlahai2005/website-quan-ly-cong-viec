@@ -10,25 +10,30 @@ export function isTaskOverdue(task: Task, todayStr = getTodayStr()): boolean {
   return Boolean(task.dueDate && task.dueDate < todayStr && task.status !== 'DONE');
 }
 
-export function sortTasks(tasks: Task[], todayStr = getTodayStr()): Task[] {
+export function getDeadlineSortKey(task: Task): string | null {
+  if (!task.dueDate) return null;
+  const timePart =
+    task.dueTime && /^\d{2}:\d{2}$/.test(task.dueTime) ? task.dueTime : '23:59';
+  return `${task.dueDate}T${timePart}`;
+}
+
+export function sortTasks(tasks: Task[], _todayStr = getTodayStr()): Task[] {
   return [...tasks].sort((a, b) => {
     const aDone = a.status === 'DONE' ? 1 : 0;
     const bDone = b.status === 'DONE' ? 1 : 0;
     if (aDone !== bDone) return aDone - bDone;
 
-    const aOver = isTaskOverdue(a, todayStr) ? 0 : 1;
-    const bOver = isTaskOverdue(b, todayStr) ? 0 : 1;
-    if (aOver !== bOver) return aOver - bOver;
+    const aDeadline = getDeadlineSortKey(a);
+    const bDeadline = getDeadlineSortKey(b);
+    if (aDeadline && bDeadline && aDeadline !== bDeadline) {
+      return aDeadline.localeCompare(bDeadline);
+    }
+    if (aDeadline && !bDeadline) return -1;
+    if (!aDeadline && bDeadline) return 1;
 
     const pa = PRIORITY_CONFIG[a.priority].order;
     const pb = PRIORITY_CONFIG[b.priority].order;
     if (pa !== pb) return pa - pb;
-
-    if (a.dueDate && b.dueDate && a.dueDate !== b.dueDate) {
-      return a.dueDate.localeCompare(b.dueDate);
-    }
-    if (a.dueDate && !b.dueDate) return -1;
-    if (!a.dueDate && b.dueDate) return 1;
 
     return a.createdAt.localeCompare(b.createdAt);
   });

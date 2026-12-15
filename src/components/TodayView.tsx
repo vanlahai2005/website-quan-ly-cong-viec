@@ -17,6 +17,7 @@ import type {
 } from '../types/models';
 import {
   formatHours,
+  getDeadlineSortKey,
   getTodayStr,
   isPlanUnfulfilled,
   isTaskOverdue,
@@ -75,6 +76,12 @@ export function TodayView({
     .sort((a, b) => {
       const ta = taskMap.get(a.taskId);
       const tb = taskMap.get(b.taskId);
+      const da = ta ? getDeadlineSortKey(ta) : null;
+      const dbKey = tb ? getDeadlineSortKey(tb) : null;
+      if (da && dbKey && da !== dbKey) return da.localeCompare(dbKey);
+      if (da && !dbKey) return -1;
+      if (!da && dbKey) return 1;
+
       const pa = ta ? PRIORITY_CONFIG[ta.priority].order : 99;
       const pb = tb ? PRIORITY_CONFIG[tb.priority].order : 99;
       if (pa !== pb) return pa - pb;
