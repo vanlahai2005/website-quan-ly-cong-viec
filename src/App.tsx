@@ -1,6 +1,8 @@
 import type { User } from '@supabase/supabase-js';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Menu, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ConfirmModal } from './components/ConfirmModal';
 import { LoginPage } from './components/LoginPage';
 import { ProjectModal } from './components/ProjectModal';
 import { ProjectView } from './components/ProjectView';
@@ -11,6 +13,7 @@ import { TaskDetailPanel } from './components/TaskDetailPanel';
 import { TaskModal } from './components/TaskModal';
 import { TimeLogModal } from './components/TimeLogModal';
 import { TimePlanModal } from './components/TimePlanModal';
+import { Toast, type ToastState } from './components/Toast';
 import { TodayView } from './components/TodayView';
 import { WeekView } from './components/WeekView';
 import { db } from './db/database';
@@ -24,17 +27,19 @@ import type {
 } from './types/models';
 import {
   deduplicateFutureRecurringTasks,
+  revertNextOccurrenceOnUncomplete,
   spawnNextOccurrenceIfNeeded,
 } from './utils/recurrence';
 import {
   initialSyncOnSignIn,
   pushLocalToSupabase,
 } from './utils/supabaseSync';
-import { getTodayStr } from './utils/tasklog';
+import { getTodayStr, newId } from './utils/tasklog';
 
 export function App() {
   const [activeView, setActiveView] = useState<NavView>({ kind: 'today' });
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     return localStorage.getItem('tasklog-theme') === 'dark' ? 'dark' : 'light';
   });
@@ -64,12 +69,31 @@ export function App() {
     editingPlan?: TimePlan | null;
   }>({});
 
+  const [futurePlansConfirm, setFuturePlansConfirm] = useState<{
+    taskTitle: string;
+    planIds: string[];
+  } | null>(null);
+
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authChecking, setAuthChecking] = useState(() => isSupabaseConfigured);
   const [syncing, setSyncing] = useState(false);
   const syncInitializedRef = useRef(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const notify = useCallback((next: Omit<ToastState, 'id'>) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    const id = newId('toast');
+    setToast({ ...next, id });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((cur) => (cur?.id === id ? null : cur));
+    }, 5000);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -83,12 +107,26 @@ export function App() {
   const allProjects = useLiveQuery(() => db.projects.toArray(), [], []);
   const activeProjects = allProjects.filter((p) => !p.archived);
   const archivedProjects = allProjects.filter((p) => p.archived);
+  const activeProjectIds = new Set(activeProjects.map((p) => p.id));
 
   const tasks = useLiveQuery(() => db.tasks.toArray(), [], []);
   const timePlans = useLiveQuery(() => db.timePlans.toArray(), [], []);
   const timeLogs = useLiveQuery(() => db.timeLogs.toArray(), [], []);
   const links = useLiveQuery(() => db.links.toArray(), [], []);
   const appSettings = useLiveQuery(() => db.settings.get('app-settings'), []);
+
+  // Lọc dữ liệu thuộc các dự án đang hoạt động (không bị Lưu trữ)
+  const activeTasks = tasks.filter((t) => activeProjectIds.has(t.projectId));
+  const activeTaskIds = new Set(activeTasks.map((t) => t.id));
+  const activeTimePlans = timePlans.filter((p) => activeTaskIds.has(p.taskId));
+  const activeTimeLogs = timeLogs.filter((l) => activeTaskIds.has(l.taskId));
+
+  // Đóng panel chi tiết nếu task đang chọn thuộc dự án vừa bị lưu trữ
+  useEffect(() => {
+    if (selectedTaskId && !activeTaskIds.has(selectedTaskId)) {
+      setSelectedTaskId(null);
+    }
+  }, [selectedTaskId, activeTaskIds]);
 
   // Supabase Auth listener + initial sync
   useEffect(() => {
@@ -153,7 +191,7 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [authUser, allProjects, tasks, timePlans, timeLogs, links, syncNow]);
 
-  // Keyboard shortcuts: N (new task), L (log time), P (plan time), / (search)
+  // Phím tắt toàn cục (capture phase để không lọt ký tự '/' vào ô tìm kiếm)
   useEffect(() => {
     if (isSupabaseConfigured && !authUser) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -185,12 +223,14 @@ export function App() {
       } else if (e.key === '/') {
         if (searchInputRef.current) {
           e.preventDefault();
-          searchInputRef.current.focus();
+          e.stopPropagation();
+          const input = searchInputRef.current;
+          window.requestAnimationFrame(() => input.focus());
         }
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [activeView, selectedTaskId, authUser]);
 
   const handleToggleTaskStatus = async (task: Task, nextStatus: TaskStatus) => {
@@ -199,7 +239,6 @@ export function App() {
       updatedAt: new Date().toISOString(),
     });
 
-    // Khi hoàn thành task lặp lại, tự động sinh kỳ tiếp theo (và chuyển kế hoạch sau sang kỳ mới)
     if (task.status !== 'DONE' && nextStatus === 'DONE') {
       await spawnNextOccurrenceIfNeeded(task);
 
@@ -209,14 +248,14 @@ export function App() {
           (p) => p.taskId === task.id && p.planDate > today,
         );
         if (futurePlans.length > 0) {
-          const ok = window.confirm(
-            `Task "${task.title}" có ${futurePlans.length} kế hoạch giờ trong tương lai. Bạn có muốn xoá các kế hoạch đó không?`,
-          );
-          if (ok) {
-            await db.timePlans.bulkDelete(futurePlans.map((p) => p.id));
-          }
+          setFuturePlansConfirm({
+            taskTitle: task.title,
+            planIds: futurePlans.map((p) => p.id),
+          });
         }
       }
+    } else if (task.status === 'DONE' && nextStatus !== 'DONE') {
+      await revertNextOccurrenceOnUncomplete(task);
     }
   };
 
@@ -258,19 +297,19 @@ export function App() {
   };
 
   const selectedTask: Task | null =
-    tasks.find((t) => t.id === selectedTaskId) ?? null;
+    activeTasks.find((t) => t.id === selectedTaskId) ?? null;
   const selectedProject = selectedTask
-    ? allProjects.find((p) => p.id === selectedTask.projectId)
+    ? activeProjects.find((p) => p.id === selectedTask.projectId)
     : undefined;
 
   const renderMainContent = () => {
     if (activeView.kind === 'week') {
       return (
         <WeekView
-          projects={allProjects}
-          tasks={tasks}
-          timePlans={timePlans}
-          timeLogs={timeLogs}
+          projects={activeProjects}
+          tasks={activeTasks}
+          timePlans={activeTimePlans}
+          timeLogs={activeTimeLogs}
           onSelectTask={setSelectedTaskId}
           onOpenPlanModal={openPlanModal}
           onOpenLogModal={openLogModal}
@@ -325,8 +364,8 @@ export function App() {
       return (
         <ProjectView
           project={project}
-          tasks={tasks}
-          timeLogs={timeLogs}
+          tasks={activeTasks}
+          timeLogs={activeTimeLogs}
           projectLinks={links.filter(
             (l) => l.ownerType === 'PROJECT' && l.ownerId === project.id,
           )}
@@ -340,16 +379,17 @@ export function App() {
             setProjectModalOpen(true);
           }}
           onProjectRemoved={() => setActiveView({ kind: 'today' })}
+          onNotify={notify}
         />
       );
     }
 
     return (
       <TodayView
-        projects={allProjects}
-        tasks={tasks}
-        timePlans={timePlans}
-        timeLogs={timeLogs}
+        projects={activeProjects}
+        tasks={activeTasks}
+        timePlans={activeTimePlans}
+        timeLogs={activeTimeLogs}
         selectedTaskId={selectedTaskId}
         onSelectTask={setSelectedTaskId}
         onToggleTaskStatus={(t, st) => void handleToggleTaskStatus(t, st)}
@@ -362,7 +402,7 @@ export function App() {
 
   if (authChecking) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-sm text-slate-500">
+      <div className="h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-sm text-slate-500">
         Đang kiểm tra đăng nhập...
       </div>
     );
@@ -372,8 +412,42 @@ export function App() {
     return <LoginPage />;
   }
 
+  const containerMaxWidth =
+    activeView.kind === 'week' ? 'max-w-7xl' : 'max-w-5xl';
+
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="h-screen w-full overflow-hidden flex flex-col md:flex-row bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <header className="md:hidden shrink-0 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-white dark:bg-slate-950">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Mở menu điều hướng"
+            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-2">
+            <div className="w-6 h-6 rounded-md bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
+              T
+            </div>
+            <span className="font-semibold text-sm">TaskLog</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            openNewTaskModal(
+              activeView.kind === 'project' ? activeView.projectId : undefined,
+            )
+          }
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Task
+        </button>
+      </header>
+
       <Sidebar
         activeView={activeView}
         onSelectView={setActiveView}
@@ -391,51 +465,42 @@ export function App() {
         onSignOut={async () => {
           if (supabase) await supabase.auth.signOut();
         }}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <main className="flex-1 overflow-y-auto p-6 min-w-0">
-        <div className="max-w-4xl mx-auto">{renderMainContent()}</div>
+      <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 min-w-0">
+        <div className={`${containerMaxWidth} mx-auto`}>
+          {renderMainContent()}
+        </div>
       </main>
 
-      <TaskDetailPanel
-        task={selectedTask}
-        project={selectedProject}
-        taskLinks={
-          selectedTask
-            ? links.filter(
-                (l) => l.ownerType === 'TASK' && l.ownerId === selectedTask.id,
-              )
-            : []
-        }
-        projectLinks={
-          selectedTask
-            ? links.filter(
-                (l) =>
-                  l.ownerType === 'PROJECT' &&
-                  l.ownerId === selectedTask.projectId,
-              )
-            : []
-        }
-        logs={
-          selectedTask
-            ? timeLogs.filter((l) => l.taskId === selectedTask.id)
-            : []
-        }
-        allLogs={timeLogs}
-        plans={
-          selectedTask
-            ? timePlans.filter((p) => p.taskId === selectedTask.id)
-            : []
-        }
-        onClose={() => setSelectedTaskId(null)}
-        onEditTask={(t) => {
-          setEditingTask(t);
-          setTaskModalOpen(true);
-        }}
-        onChangeStatus={(t, st) => void handleToggleTaskStatus(t, st)}
-        onOpenLogModal={openLogModal}
-        onOpenPlanModal={openPlanModal}
-      />
+      {selectedTask && (
+        <TaskDetailPanel
+          task={selectedTask}
+          project={selectedProject}
+          taskLinks={links.filter(
+            (l) => l.ownerType === 'TASK' && l.ownerId === selectedTask.id,
+          )}
+          projectLinks={links.filter(
+            (l) =>
+              l.ownerType === 'PROJECT' &&
+              l.ownerId === selectedTask.projectId,
+          )}
+          logs={activeTimeLogs.filter((l) => l.taskId === selectedTask.id)}
+          allLogs={activeTimeLogs}
+          plans={activeTimePlans.filter((p) => p.taskId === selectedTask.id)}
+          onClose={() => setSelectedTaskId(null)}
+          onEditTask={(t) => {
+            setEditingTask(t);
+            setTaskModalOpen(true);
+          }}
+          onChangeStatus={(t, st) => void handleToggleTaskStatus(t, st)}
+          onOpenLogModal={openLogModal}
+          onOpenPlanModal={openPlanModal}
+          onNotify={notify}
+        />
+      )}
 
       <ProjectModal
         open={projectModalOpen}
@@ -455,8 +520,8 @@ export function App() {
 
       <TimeLogModal
         open={logModalOpen}
-        tasks={tasks}
-        projects={allProjects}
+        tasks={activeTasks}
+        projects={activeProjects}
         defaultTaskId={logModalConfig.taskId}
         defaultWorkDate={logModalConfig.workDate}
         defaultHours={logModalConfig.hours}
@@ -467,13 +532,31 @@ export function App() {
 
       <TimePlanModal
         open={planModalOpen}
-        tasks={tasks}
-        projects={allProjects}
+        tasks={activeTasks}
+        projects={activeProjects}
         defaultTaskId={planModalConfig.taskId}
         defaultPlanDate={planModalConfig.defaultPlanDate}
         editingPlan={planModalConfig.editingPlan}
         onClose={() => setPlanModalOpen(false)}
       />
+
+      <ConfirmModal
+        open={futurePlansConfirm !== null}
+        title="Xoá kế hoạch tương lai?"
+        message={`Task "${futurePlansConfirm?.taskTitle ?? ''}" có ${futurePlansConfirm?.planIds.length ?? 0} kế hoạch giờ trong tương lai. Bạn có muốn xoá các kế hoạch đó không?`}
+        confirmLabel="Xoá kế hoạch"
+        cancelLabel="Giữ lại"
+        danger
+        onCancel={() => setFuturePlansConfirm(null)}
+        onConfirm={async () => {
+          if (futurePlansConfirm?.planIds.length) {
+            await db.timePlans.bulkDelete(futurePlansConfirm.planIds);
+          }
+          setFuturePlansConfirm(null);
+        }}
+      />
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

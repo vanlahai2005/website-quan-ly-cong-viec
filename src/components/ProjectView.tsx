@@ -10,8 +10,10 @@ import type {
   TimeLog,
 } from '../types/models';
 import { formatHours, sortTasks } from '../utils/tasklog';
+import { ConfirmModal } from './ConfirmModal';
 import { LinkManager } from './LinkManager';
 import { TaskCard } from './TaskCard';
+import type { ToastState } from './Toast';
 
 interface ProjectViewProps {
   project: Project;
@@ -25,6 +27,7 @@ interface ProjectViewProps {
   onOpenNewTask: (projectId: string) => void;
   onEditProject: (project: Project) => void;
   onProjectRemoved: () => void;
+  onNotify: (toast: Omit<ToastState, 'id'>) => void;
 }
 
 export function ProjectView({
@@ -39,10 +42,12 @@ export function ProjectView({
   onOpenNewTask,
   onEditProject,
   onProjectRemoved,
+  onNotify,
 }: ProjectViewProps) {
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | TaskPriority>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | TaskStatus>('ALL');
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const projectTasks = tasks.filter((t) => t.projectId === project.id);
   const taskIds = new Set(projectTasks.map((t) => t.id));
@@ -76,16 +81,21 @@ export function ProjectView({
   );
 
   const handleArchive = async () => {
-    await db.projects.update(project.id, { archived: !project.archived });
+    const prevArchived = project.archived;
+    await db.projects.update(project.id, { archived: !prevArchived });
+    onNotify({
+      message: !prevArchived
+        ? `Đã lưu trữ "${project.name}"`
+        : `Đã khôi phục "${project.name}"`,
+      onUndo: async () => {
+        await db.projects.update(project.id, { archived: prevArchived });
+      },
+    });
     onProjectRemoved();
   };
 
-  const handleDelete = async () => {
-    const ok = window.confirm(
-      `Bạn có chắc muốn XOÁ "${project.name}"?\nToàn bộ task, kế hoạch giờ và nhật ký giờ bên trong sẽ bị xoá vĩnh viễn. (Khuyên dùng "Lưu trữ" thay cho xoá.)`,
-    );
-    if (!ok) return;
-
+  const handleConfirmDelete = async () => {
+    setDeleteConfirmOpen(false);
     await db.transaction(
       'rw',
       [db.projects, db.tasks, db.timePlans, db.timeLogs, db.links],
@@ -113,22 +123,22 @@ export function ProjectView({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="space-y-1 min-w-0 flex-1">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <span
               className="w-3.5 h-3.5 rounded-full shrink-0"
               style={{ backgroundColor: project.color }}
             />
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
               {project.name}
             </h1>
-            <span className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <span className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0 whitespace-nowrap">
               {project.type === 'SUBJECT' ? 'Môn học' : 'Dự án'}
             </span>
           </div>
           {project.description && (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-slate-500 dark:text-slate-400 break-words [overflow-wrap:anywhere]">
               {project.description}
             </p>
           )}
@@ -158,6 +168,7 @@ export function ProjectView({
             type="button"
             onClick={() => onEditProject(project)}
             title="Sửa dự án / môn học"
+            aria-label="Sửa dự án / môn học"
             className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <Edit3 className="w-4 h-4" />
@@ -166,14 +177,16 @@ export function ProjectView({
             type="button"
             onClick={() => void handleArchive()}
             title="Lưu trữ"
+            aria-label="Lưu trữ dự án / môn học"
             className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <Archive className="w-4 h-4" />
           </button>
           <button
             type="button"
-            onClick={() => void handleDelete()}
+            onClick={() => setDeleteConfirmOpen(true)}
             title="Xoá dự án / môn học"
+            aria-label="Xoá dự án / môn học"
             className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
@@ -187,11 +200,12 @@ export function ProjectView({
           ownerId={project.id}
           links={projectLinks}
           titleLabel={`Link tài liệu chung của ${project.type === 'SUBJECT' ? 'môn học' : 'dự án'}`}
+          onNotify={onNotify}
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-1 min-w-52">
+      <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+        <div className="relative flex-1 min-w-0 sm:min-w-52">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             ref={searchInputRef}
@@ -203,28 +217,36 @@ export function ProjectView({
           />
         </div>
 
-        <select
-          value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value as 'ALL' | TaskPriority)}
-          className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-        >
-          <option value="ALL">Mọi mức ưu tiên</option>
-          <option value="URGENT">Khẩn cấp</option>
-          <option value="HIGH">Cao</option>
-          <option value="MEDIUM">Trung bình</option>
-          <option value="LOW">Thấp</option>
-        </select>
+        <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
+          <select
+            aria-label="Lọc theo mức ưu tiên"
+            value={priorityFilter}
+            onChange={(e) =>
+              setPriorityFilter(e.target.value as 'ALL' | TaskPriority)
+            }
+            className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+          >
+            <option value="ALL">Mọi mức ưu tiên</option>
+            <option value="URGENT">Khẩn cấp</option>
+            <option value="HIGH">Cao</option>
+            <option value="MEDIUM">Trung bình</option>
+            <option value="LOW">Thấp</option>
+          </select>
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as 'ALL' | TaskStatus)}
-          className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-        >
-          <option value="ALL">Mọi trạng thái</option>
-          <option value="TODO">Chưa làm</option>
-          <option value="DOING">Đang làm</option>
-          <option value="DONE">Hoàn thành</option>
-        </select>
+          <select
+            aria-label="Lọc theo trạng thái"
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as 'ALL' | TaskStatus)
+            }
+            className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+          >
+            <option value="ALL">Mọi trạng thái</option>
+            <option value="TODO">Chưa làm</option>
+            <option value="DOING">Đang làm</option>
+            <option value="DONE">Hoàn thành</option>
+          </select>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -246,6 +268,16 @@ export function ProjectView({
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        open={deleteConfirmOpen}
+        title="Xoá dự án / môn học"
+        message={`Bạn có chắc muốn XOÁ "${project.name}"?\nToàn bộ task, kế hoạch giờ và nhật ký giờ bên trong sẽ bị xoá vĩnh viễn. (Khuyên dùng "Lưu trữ" thay cho xoá.)`}
+        confirmLabel="Xoá vĩnh viễn"
+        danger
+        onCancel={() => setDeleteConfirmOpen(false)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   );
 }

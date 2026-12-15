@@ -142,6 +142,44 @@ export async function spawnNextOccurrenceIfNeeded(task: Task): Promise<void> {
   }
 }
 
+// Khi bỏ đánh dấu Hoàn thành (DONE -> TODO/DOING) trên task lặp, dọn kỳ sau chưa đụng tới và trả lại timePlans
+export async function revertNextOccurrenceOnUncomplete(task: Task): Promise<void> {
+  if (!task.recurrenceGroupId) return;
+
+  const baseDate = task.dueDate || task.startDate || '';
+  const candidates = await db.tasks
+    .filter(
+      (t) =>
+        t.id !== task.id &&
+        t.recurrenceGroupId === task.recurrenceGroupId &&
+        t.status === 'TODO' &&
+        (t.dueDate ?? '') > baseDate,
+    )
+    .toArray();
+
+  for (const nextTask of candidates) {
+    const [logsCount, linksCount] = await Promise.all([
+      db.timeLogs.where('taskId').equals(nextTask.id).count(),
+      db.links
+        .where('[ownerType+ownerId]')
+        .equals(['TASK', nextTask.id])
+        .count(),
+    ]);
+    if (logsCount > 0 || linksCount > 0) continue;
+
+    const plans = await db.timePlans
+      .where('taskId')
+      .equals(nextTask.id)
+      .toArray();
+    if (plans.length > 0) {
+      await Promise.all(
+        plans.map((p) => db.timePlans.update(p.id, { taskId: task.id })),
+      );
+    }
+    await db.tasks.delete(nextTask.id);
+  }
+}
+
 // Dọn các bản sao tương lai chưa làm (TODO) nếu trước đó từng sinh hàng loạt
 export async function deduplicateFutureRecurringTasks(): Promise<void> {
   const allTasks = await db.tasks.toArray();

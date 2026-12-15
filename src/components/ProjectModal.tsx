@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { db } from '../db/database';
 import type { Project, ProjectType } from '../types/models';
 import { newId } from '../utils/tasklog';
@@ -28,6 +28,7 @@ export function ProjectModal({
   onClose,
   onSaved,
 }: ProjectModalProps) {
+  const formId = useId();
   const [name, setName] = useState('');
   const [type, setType] = useState<ProjectType>('SUBJECT');
   const [color, setColor] = useState(COLOR_PRESETS[0]);
@@ -87,27 +88,38 @@ export function ProjectModal({
       onClose={onClose}
       title={editingProject ? 'Chỉnh sửa dự án / môn học' : 'Thêm dự án / môn học'}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label
+            htmlFor={`${formId}-name`}
+            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          >
             Tên dự án / môn học <span className="text-red-500">*</span>
           </label>
           <input
+            id={`${formId}-name`}
             type="text"
             autoFocus
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (error) setError('');
+            }}
             placeholder="Ví dụ: Kinh tế Vĩ mô, Freelance A..."
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label
+              htmlFor={`${formId}-type`}
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
               Loại
             </label>
             <select
+              id={`${formId}-type`}
               value={type}
               onChange={(e) => setType(e.target.value as ProjectType)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -118,14 +130,15 @@ export function ProjectModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Màu sắc
-            </label>
-            <div className="flex items-center gap-1.5 py-1.5 flex-wrap">
+            </span>
+            <div className="grid grid-cols-4 gap-2 w-fit py-1">
               {COLOR_PRESETS.map((c) => (
                 <button
                   key={c}
                   type="button"
+                  aria-label={`Chọn màu ${c}`}
                   onClick={() => setColor(c)}
                   className={`w-6 h-6 rounded-full cursor-pointer transition-transform ${
                     color === c
@@ -140,10 +153,14 @@ export function ProjectModal({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label
+            htmlFor={`${formId}-desc`}
+            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          >
             Mô tả (tuỳ chọn)
           </label>
           <textarea
+            id={`${formId}-desc`}
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}

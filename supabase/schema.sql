@@ -80,6 +80,7 @@ create table if not exists public.time_plans (
   task_id text not null references public.tasks(id) on delete cascade,
   plan_date text not null,
   hours double precision not null,
+  series_id text,
   created_at timestamptz not null default now()
 );
 

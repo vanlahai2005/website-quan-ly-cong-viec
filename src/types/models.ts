@@ -46,6 +46,7 @@ export interface TimePlan {
   taskId: string;
   planDate: string; // YYYY-MM-DD
   hours: number;
+  seriesId?: string;
   createdAt: string;
 }
 

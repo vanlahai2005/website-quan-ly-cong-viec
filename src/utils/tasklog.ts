@@ -6,6 +6,22 @@ export function getTodayStr(): string {
   return format(new Date(), 'yyyy-MM-dd');
 }
 
+export function formatDisplayDate(dateStr?: string): string {
+  if (!dateStr) return '';
+  const m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return dateStr;
+}
+
+export function formatDisplayDateTime(
+  dateStr?: string,
+  timeStr?: string,
+): string {
+  const d = formatDisplayDate(dateStr);
+  if (!d) return '';
+  return timeStr ? `${d} ${timeStr}` : d;
+}
+
 export function isTaskOverdue(task: Task, todayStr = getTodayStr()): boolean {
   return Boolean(task.dueDate && task.dueDate < todayStr && task.status !== 'DONE');
 }

@@ -1,5 +1,5 @@
 import { Lock, LogIn, User } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const ADMIN_EMAIL =
@@ -7,6 +7,7 @@ const ADMIN_EMAIL =
   'admin@tasklog.local';
 
 export function LoginPage() {
+  const formId = useId();
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -67,18 +68,25 @@ export function LoginPage() {
           </p>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label
+              htmlFor={`${formId}-user`}
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
               Tài khoản
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id={`${formId}-user`}
                 type="text"
                 autoFocus
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  if (error) setError('');
+                }}
                 placeholder="admin"
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
@@ -86,15 +94,22 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label
+              htmlFor={`${formId}-pass`}
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
               Mật khẩu
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                id={`${formId}-pass`}
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError('');
+                }}
                 placeholder="Nhập mật khẩu"
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />

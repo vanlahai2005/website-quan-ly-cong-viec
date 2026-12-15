@@ -16,6 +16,7 @@ import { seedSampleData } from '../db/seed';
 import { isSupabaseConfigured } from '../lib/supabase';
 import type { AppSettings, Project } from '../types/models';
 import { exportBackupFile, importBackupFile } from '../utils/backup';
+import { ConfirmModal } from './ConfirmModal';
 
 interface SettingsViewProps {
   theme: 'light' | 'dark';
@@ -43,6 +44,7 @@ export function SettingsView({
   onSignOut,
 }: SettingsViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -59,15 +61,17 @@ export function SettingsView({
     setMessage(`Đã xuất file sao lưu: ${filename}`);
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setPendingImportFile(file);
+  };
 
-    const ok = window.confirm(
-      'Nhập dữ liệu từ file sẽ GHI ĐÈ toàn bộ dữ liệu hiện tại trên trình duyệt. Bạn có chắc chắn muốn tiếp tục?',
-    );
-    if (!ok) return;
+  const handleConfirmImport = async () => {
+    const file = pendingImportFile;
+    setPendingImportFile(null);
+    if (!file) return;
 
     try {
       setError('');
@@ -87,22 +91,22 @@ export function SettingsView({
       </h1>
 
       <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-3">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Cloud className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              Đồng bộ đám mây Supabase (F12)
+              Đồng bộ đám mây Supabase
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {!isSupabaseConfigured
-                ? 'Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_PUBLISHABLE_KEY.'
+                ? 'Chưa cấu hình kết nối Supabase.'
                 : userEmail
-                  ? `Đang đăng nhập: ${userEmail}`
-                  : 'Đăng nhập để đồng bộ dữ liệu lên Postgres Supabase.'}
+                  ? `Đang đăng nhập: ${userEmail === 'admin@tasklog.local' ? 'admin' : userEmail}`
+                  : 'Đăng nhập để đồng bộ dữ liệu lên đám mây.'}
             </p>
           </div>
           {isSupabaseConfigured && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
               {userEmail ? (
                 <>
                   <button
@@ -131,7 +135,7 @@ export function SettingsView({
                   onClick={onOpenAuth}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 cursor-pointer"
                 >
-                  Đăng nhập / Đăng ký
+                  Đăng nhập
                 </button>
               )}
             </div>
@@ -149,10 +153,10 @@ export function SettingsView({
 
       <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-3">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          Sao lưu &amp; Khôi phục dữ liệu (F9)
+          Sao lưu &amp; Khôi phục dữ liệu
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Toàn bộ dữ liệu được lưu trong trình duyệt (IndexedDB). Xuất file JSON để sao lưu hoặc chuyển sang máy khác.
+          Dữ liệu được lưu cục bộ trong trình duyệt và đồng bộ khi đăng nhập. Xuất file JSON để sao lưu hoặc chuyển sang máy khác.
         </p>
         {settings?.lastBackupAt && (
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -185,7 +189,7 @@ export function SettingsView({
             ref={fileInputRef}
             type="file"
             accept="application/json,.json"
-            onChange={(e) => void handleFileChange(e)}
+            onChange={handleFileChange}
             className="hidden"
           />
         </div>
@@ -198,7 +202,7 @@ export function SettingsView({
         {error && <p className="text-xs text-red-500">{error}</p>}
       </section>
 
-      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 flex items-center justify-between">
+      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             Giao diện hiển thị
@@ -210,7 +214,7 @@ export function SettingsView({
         <button
           type="button"
           onClick={onToggleTheme}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer w-fit"
         >
           {theme === 'light' ? (
             <>
@@ -235,19 +239,19 @@ export function SettingsView({
             {archivedProjects.map((p) => (
               <li
                 key={p.id}
-                className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 text-xs"
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900 text-xs"
               >
-                <span className="flex items-center gap-2 font-medium">
+                <span className="flex items-center gap-2 font-medium min-w-0">
                   <span
-                    className="w-2.5 h-2.5 rounded-full"
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: p.color }}
                   />
-                  {p.name}
+                  <span className="truncate">{p.name}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => void db.projects.update(p.id, { archived: false })}
-                  className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
                 >
                   <ArchiveRestore className="w-3.5 h-3.5" />
                   Khôi phục
@@ -273,6 +277,16 @@ export function SettingsView({
           </button>
         </section>
       )}
+
+      <ConfirmModal
+        open={pendingImportFile !== null}
+        title="Ghi đè dữ liệu hiện tại?"
+        message="Nhập dữ liệu từ file sẽ GHI ĐÈ toàn bộ dữ liệu hiện tại trên trình duyệt. Bạn có chắc chắn muốn tiếp tục?"
+        confirmLabel="Khôi phục dữ liệu"
+        danger
+        onCancel={() => setPendingImportFile(null)}
+        onConfirm={() => void handleConfirmImport()}
+      />
     </div>
   );
 }

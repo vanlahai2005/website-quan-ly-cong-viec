@@ -27,6 +27,15 @@ export class TaskLogDatabase extends Dexie {
       links: 'id, [ownerType+ownerId], ownerId, createdAt',
       settings: 'id',
     });
+
+    this.version(2).stores({
+      projects: 'id, type, archived, createdAt',
+      tasks: 'id, projectId, priority, status, dueDate, createdAt',
+      timePlans: 'id, taskId, planDate, seriesId, createdAt',
+      timeLogs: 'id, taskId, workDate, planId, createdAt',
+      links: 'id, [ownerType+ownerId], ownerId, createdAt',
+      settings: 'id',
+    });
   }
 }
 

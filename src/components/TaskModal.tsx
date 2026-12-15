@@ -1,6 +1,6 @@
 import { getDay } from 'date-fns';
 import { Repeat } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { db } from '../db/database';
 import type {
   Project,
@@ -12,10 +12,12 @@ import type {
 } from '../types/models';
 import {
   getFirstOccurrenceDate,
+  revertNextOccurrenceOnUncomplete,
   spawnNextOccurrenceIfNeeded,
   WEEKDAY_OPTIONS,
 } from '../utils/recurrence';
 import { getTodayStr, newId } from '../utils/tasklog';
+import { ConfirmModal } from './ConfirmModal';
 import { Modal } from './Modal';
 import {
   RecurringScopeModal,
@@ -39,6 +41,7 @@ export function TaskModal({
   onClose,
   onSaved,
 }: TaskModalProps) {
+  const formId = useId();
   const [title, setTitle] = useState('');
   const [projectId, setProjectId] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('MEDIUM');
@@ -49,13 +52,18 @@ export function TaskModal({
   const [estimateHours, setEstimateHours] = useState('');
   const [note, setNote] = useState('');
 
-  // Recurrence state
   const [frequency, setFrequency] = useState<RecurrenceFrequency>('NONE');
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [endMode, setEndMode] = useState<'CONTINUOUS' | 'UNTIL'>('CONTINUOUS');
   const [untilDate, setUntilDate] = useState('');
 
   const [scopePromptOpen, setScopePromptOpen] = useState(false);
+  const [futurePlanIdsToConfirm, setFuturePlanIdsToConfirm] = useState<
+    string[] | null
+  >(null);
+  const [savedTaskIdAfterConfirm, setSavedTaskIdAfterConfirm] = useState<
+    string | null
+  >(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -95,11 +103,14 @@ export function TaskModal({
       setUntilDate('');
     }
     setScopePromptOpen(false);
+    setFuturePlanIdsToConfirm(null);
+    setSavedTaskIdAfterConfirm(null);
     setError('');
   }, [open, editingTask, defaultProjectId, projects]);
 
   const handleFrequencyChange = (nextFreq: RecurrenceFrequency) => {
     setFrequency(nextFreq);
+    if (error) setError('');
     if (nextFreq === 'WEEKLY' && weekdays.length === 0) {
       const refDate = dueDate || startDate || getTodayStr();
       setWeekdays([getDay(new Date(`${refDate}T00:00:00`))]);
@@ -107,6 +118,7 @@ export function TaskModal({
   };
 
   const toggleWeekday = (dayVal: number) => {
+    if (error) setError('');
     setWeekdays((prev) =>
       prev.includes(dayVal)
         ? prev.filter((d) => d !== dayVal)
@@ -138,7 +150,7 @@ export function TaskModal({
       return false;
     }
     if (startDate && dueDate && dueDate < startDate) {
-      setError('Hạn chót không được trước ngày bắt đầu (BR-02).');
+      setError('Hạn chót không được trước ngày bắt đầu.');
       return false;
     }
     const est = estimateHours.trim() ? Number(estimateHours) : undefined;
@@ -196,25 +208,18 @@ export function TaskModal({
             .and((p) => p.planDate > today)
             .toArray();
           if (futurePlans.length > 0) {
-            const ok = window.confirm(
-              `Task này có ${futurePlans.length} kế hoạch giờ trong tương lai. Bạn có muốn xoá các kế hoạch đó không?`,
-            );
-            if (ok) {
-              await db.timePlans.bulkDelete(futurePlans.map((p) => p.id));
-            }
+            setScopePromptOpen(false);
+            setSavedTaskIdAfterConfirm(editingTask.id);
+            setFuturePlanIdsToConfirm(futurePlans.map((p) => p.id));
+            return;
           }
         }
+      } else if (editingTask.status === 'DONE' && status !== 'DONE') {
+        await revertNextOccurrenceOnUncomplete(editingTask);
       }
     } else {
       const groupTasks = await db.tasks
-        .where('id')
-        .anyOf(
-          (
-            await db.tasks
-              .filter((t) => t.recurrenceGroupId === editingTask.recurrenceGroupId)
-              .toArray()
-          ).map((t) => t.id),
-        )
+        .filter((t) => t.recurrenceGroupId === editingTask.recurrenceGroupId)
         .toArray();
 
       const targetTasks =
@@ -279,7 +284,6 @@ export function TaskModal({
       return;
     }
 
-    // Chỉ tạo 1 task cho kỳ gần nhất; khi hoàn thành mới tự sinh kỳ tiếp theo
     const anchorDate = dueDate || startDate || getTodayStr();
     const firstDate = getFirstOccurrenceDate(anchorDate, rule) ?? anchorDate;
     const groupId = newId('rec');
@@ -317,30 +321,44 @@ export function TaskModal({
         onClose={onClose}
         title={editingTask ? 'Chỉnh sửa task' : 'Thêm task mới'}
       >
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label
+              htmlFor={`${formId}-title`}
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
               Tên task <span className="text-red-500">*</span>
             </label>
             <input
+              id={`${formId}-title`}
               type="text"
               autoFocus
               maxLength={200}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (error) setError('');
+              }}
               placeholder="Ví dụ: Học tiếng Anh tối Thứ 5..."
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor={`${formId}-project`}
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Dự án / Môn học <span className="text-red-500">*</span>
               </label>
               <select
+                id={`${formId}-project`}
                 value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
+                onChange={(e) => {
+                  setProjectId(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
               >
                 {projects.length === 0 && (
@@ -355,27 +373,38 @@ export function TaskModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor={`${formId}-est`}
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Giờ ước lượng
               </label>
               <input
+                id={`${formId}-est`}
                 type="number"
                 step="0.5"
                 min="0"
                 value={estimateHours}
-                onChange={(e) => setEstimateHours(e.target.value)}
+                onChange={(e) => {
+                  setEstimateHours(e.target.value);
+                  if (error) setError('');
+                }}
                 placeholder="Ví dụ: 2"
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor={`${formId}-priority`}
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Mức ưu tiên
               </label>
               <select
+                id={`${formId}-priority`}
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as TaskPriority)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -388,10 +417,14 @@ export function TaskModal({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor={`${formId}-status`}
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Trạng thái
               </label>
               <select
+                id={`${formId}-status`}
                 value={status}
                 onChange={(e) => setStatus(e.target.value as TaskStatus)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -403,36 +436,54 @@ export function TaskModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor={`${formId}-start`}
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Ngày bắt đầu
               </label>
               <input
+                id={`${formId}-start`}
                 type="date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor={`${formId}-due`}
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Ngày hạn chót
               </label>
               <input
+                id={`${formId}-due`}
                 type="date"
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
+                onChange={(e) => {
+                  setDueDate(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor={`${formId}-duetime`}
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Giờ hạn chót
               </label>
               <input
+                id={`${formId}-duetime`}
                 type="time"
                 disabled={!dueDate && frequency === 'NONE'}
                 value={dueTime}
@@ -444,11 +495,15 @@ export function TaskModal({
 
           <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor={`${formId}-freq`}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 <Repeat className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                Lặp lại (giống Google Calendar)
+                Lặp lại
               </label>
               <select
+                id={`${formId}-freq`}
                 value={frequency}
                 onChange={(e) =>
                   handleFrequencyChange(e.target.value as RecurrenceFrequency)
@@ -496,7 +551,10 @@ export function TaskModal({
                     type="radio"
                     name="rec-end"
                     checked={endMode === 'CONTINUOUS'}
-                    onChange={() => setEndMode('CONTINUOUS')}
+                    onChange={() => {
+                      setEndMode('CONTINUOUS');
+                      if (error) setError('');
+                    }}
                   />
                   <span>Lặp liên tục</span>
                 </label>
@@ -505,7 +563,10 @@ export function TaskModal({
                     type="radio"
                     name="rec-end"
                     checked={endMode === 'UNTIL'}
-                    onChange={() => setEndMode('UNTIL')}
+                    onChange={() => {
+                      setEndMode('UNTIL');
+                      if (error) setError('');
+                    }}
                   />
                   <span>Đến ngày</span>
                 </label>
@@ -514,7 +575,10 @@ export function TaskModal({
                     type="date"
                     min={dueDate || getTodayStr()}
                     value={untilDate}
-                    onChange={(e) => setUntilDate(e.target.value)}
+                    onChange={(e) => {
+                      setUntilDate(e.target.value);
+                      if (error) setError('');
+                    }}
                     className="px-2 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 )}
@@ -523,10 +587,14 @@ export function TaskModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label
+              htmlFor={`${formId}-note`}
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            >
               Ghi chú
             </label>
             <textarea
+              id={`${formId}-note`}
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -562,6 +630,28 @@ export function TaskModal({
         taskTitle={editingTask?.title ?? ''}
         onCancel={() => setScopePromptOpen(false)}
         onConfirm={(scope) => void applyEditWithScope(scope)}
+      />
+
+      <ConfirmModal
+        open={futurePlanIdsToConfirm !== null}
+        title="Xoá kế hoạch tương lai?"
+        message={`Task này có ${futurePlanIdsToConfirm?.length ?? 0} kế hoạch giờ trong tương lai. Bạn có muốn xoá các kế hoạch đó không?`}
+        confirmLabel="Xoá kế hoạch"
+        cancelLabel="Giữ lại"
+        danger
+        onCancel={() => {
+          setFuturePlanIdsToConfirm(null);
+          if (savedTaskIdAfterConfirm) onSaved?.(savedTaskIdAfterConfirm);
+          onClose();
+        }}
+        onConfirm={async () => {
+          if (futurePlanIdsToConfirm?.length) {
+            await db.timePlans.bulkDelete(futurePlanIdsToConfirm);
+          }
+          setFuturePlanIdsToConfirm(null);
+          if (savedTaskIdAfterConfirm) onSaved?.(savedTaskIdAfterConfirm);
+          onClose();
+        }}
       />
     </>
   );

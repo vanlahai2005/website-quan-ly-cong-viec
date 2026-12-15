@@ -1,5 +1,4 @@
 import {
-  addDays,
   addWeeks,
   eachDayOfInterval,
   endOfWeek,
@@ -69,9 +68,10 @@ export function WeekView({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-            Lịch tuần ({format(weekStart, 'dd/MM')} – {format(weekEnd, 'dd/MM/yyyy')})
+            Lịch tuần ({format(weekStart, 'dd/MM/yyyy')} –{' '}
+            {format(weekEnd, 'dd/MM/yyyy')})
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Tổng tuần — Kế hoạch:{' '}
@@ -85,12 +85,13 @@ export function WeekView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setWeekOffset((w) => w - 1)}
             className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             title="Tuần trước"
+            aria-label="Tuần trước"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -106,6 +107,7 @@ export function WeekView({
             onClick={() => setWeekOffset((w) => w + 1)}
             className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             title="Tuần sau"
+            aria-label="Tuần sau"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -114,7 +116,11 @@ export function WeekView({
             onClick={() =>
               onOpenPlanModal(undefined, {
                 defaultPlanDate:
-                  weekOffset === 0 ? todayStr : format(addDays(weekStart, 0), 'yyyy-MM-dd'),
+                  weekOffset === 0
+                    ? todayStr
+                    : weekStartStr >= todayStr
+                      ? weekStartStr
+                      : todayStr,
               })
             }
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 cursor-pointer"
@@ -125,7 +131,7 @@ export function WeekView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
         {days.map((day) => {
           const dateStr = format(day, 'yyyy-MM-dd');
           const isToday = dateStr === todayStr;
@@ -155,16 +161,16 @@ export function WeekView({
           return (
             <div
               key={dateStr}
-              className={`rounded-xl border p-3 flex flex-col min-h-64 ${
+              className={`rounded-xl border p-2.5 flex flex-col min-w-0 min-h-56 overflow-hidden ${
                 isToday
                   ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/20'
                   : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40'
               }`}
             >
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div>
+              <div className="flex items-start justify-between gap-1 pb-2 border-b border-slate-100 dark:border-slate-800 min-w-0">
+                <div className="min-w-0 flex-1">
                   <div
-                    className={`text-xs font-bold ${
+                    className={`text-xs font-bold truncate ${
                       isToday
                         ? 'text-blue-600 dark:text-blue-400'
                         : 'text-slate-700 dark:text-slate-200'
@@ -172,7 +178,7 @@ export function WeekView({
                   >
                     {DAY_NAMES[day.getDay()]} · {format(day, 'dd/MM')}
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
+                  <div className="text-[11px] text-slate-400 mt-0.5 truncate">
                     KH {formatHours(plannedSum)} · TT {formatHours(loggedSum)}
                   </div>
                 </div>
@@ -183,14 +189,15 @@ export function WeekView({
                       onOpenPlanModal(undefined, { defaultPlanDate: dateStr })
                     }
                     title={`Thêm kế hoạch cho ${format(day, 'dd/MM')}`}
-                    className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                    aria-label={`Thêm kế hoạch cho ${format(day, 'dd/MM')}`}
+                    className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
 
-              <div className="flex-1 pt-2.5 space-y-2 overflow-y-auto">
+              <div className="flex-1 pt-2 space-y-2 overflow-y-auto overflow-x-hidden min-w-0">
                 {dayPlans.map((plan) => {
                   const task = taskMap.get(plan.taskId);
                   if (!task) return null;
@@ -199,13 +206,13 @@ export function WeekView({
                     <div
                       key={plan.id}
                       onClick={() => onSelectTask(task.id)}
-                      className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-blue-400 cursor-pointer space-y-1"
+                      className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-blue-400 cursor-pointer space-y-1 min-w-0"
                     >
-                      <div className="text-xs font-medium text-slate-800 dark:text-slate-100 line-clamp-2">
+                      <div className="text-xs font-medium text-slate-800 dark:text-slate-100 line-clamp-2 break-words [overflow-wrap:anywhere]">
                         {task.title}
                       </div>
-                      <div className="flex items-center justify-between gap-1 text-[10px] text-slate-500">
-                        <span className="inline-flex items-center gap-1 truncate">
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-slate-500 min-w-0">
+                        <span className="inline-flex items-center gap-1 min-w-0 truncate">
                           {proj && (
                             <span
                               className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -217,7 +224,7 @@ export function WeekView({
                           </span>
                         </span>
                         {!isPast && (
-                          <div className="flex items-center gap-0.5">
+                          <div className="flex items-center gap-0.5 shrink-0">
                             <button
                               type="button"
                               onClick={(e) => {
@@ -225,6 +232,7 @@ export function WeekView({
                                 onOpenPlanModal(task.id, { editingPlan: plan });
                               }}
                               title="Sửa kế hoạch"
+                              aria-label="Sửa kế hoạch"
                               className="p-0.5 rounded text-slate-400 hover:text-blue-600 cursor-pointer"
                             >
                               <Edit3 className="w-3 h-3" />
@@ -240,6 +248,7 @@ export function WeekView({
                                 });
                               }}
                               title="Đã làm theo kế hoạch"
+                              aria-label="Đã làm theo kế hoạch"
                               className="p-0.5 rounded text-emerald-600 hover:bg-emerald-500/15 cursor-pointer"
                             >
                               <Check className="w-3 h-3" />
@@ -257,13 +266,13 @@ export function WeekView({
                     <div
                       key={`due-${task.id}`}
                       onClick={() => onSelectTask(task.id)}
-                      className="px-2 py-1.5 rounded-md border border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-400 cursor-pointer space-y-0.5"
+                      className="px-2 py-1.5 rounded-md border border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-400 cursor-pointer space-y-1 min-w-0"
                     >
-                      <div className="text-[11px] font-medium text-slate-700 dark:text-slate-200 truncate">
+                      <div className="text-[11px] font-medium text-slate-700 dark:text-slate-200 break-words [overflow-wrap:anywhere] line-clamp-2">
                         Hạn: {task.title}
                       </div>
                       <span
-                        className={`inline-block px-1.5 py-0.2 rounded text-[10px] ${pCfg.badgeClass}`}
+                        className={`inline-block px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap ${pCfg.badgeClass}`}
                       >
                         {pCfg.label}
                       </span>

@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { db } from '../db/database';
 import type { Project, Task, TimeLog } from '../types/models';
-import { formatHours, getTodayStr, newId } from '../utils/tasklog';
+import {
+  formatDisplayDate,
+  formatHours,
+  getTodayStr,
+  newId,
+} from '../utils/tasklog';
 import { Modal } from './Modal';
 
 interface TimeLogModalProps {
@@ -29,6 +34,7 @@ export function TimeLogModal({
   editingLog,
   onClose,
 }: TimeLogModalProps) {
+  const formId = useId();
   const today = getTodayStr();
   const projectMap = new Map(projects.map((p) => [p.id, p]));
 
@@ -53,7 +59,9 @@ export function TimeLogModal({
       setSwitchToDoing(false);
     } else {
       setTaskId(defaultTaskId || tasks[0]?.id || '');
-      setWorkDate(defaultWorkDate && defaultWorkDate <= today ? defaultWorkDate : today);
+      setWorkDate(
+        defaultWorkDate && defaultWorkDate <= today ? defaultWorkDate : today,
+      );
       const initialHours = defaultHours ?? 1;
       const h = Math.floor(initialHours);
       const m = Math.round((initialHours - h) * 60);
@@ -72,10 +80,14 @@ export function TimeLogModal({
     const m = Math.round((val - h) * 60);
     setHoursPart(String(h));
     setMinutesPart(String(m));
+    if (error) setError('');
   };
 
+  const hoursNum = Number(hoursPart);
+  const minsNum = Number(minutesPart);
   const totalHours =
-    (Number(hoursPart) || 0) + (Number(minutesPart) || 0) / 60;
+    (Number.isNaN(hoursNum) ? 0 : hoursNum) +
+    (Number.isNaN(minsNum) ? 0 : minsNum) / 60;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,7 +96,16 @@ export function TimeLogModal({
       return;
     }
     if (!workDate || workDate > today) {
-      setError('Giờ thực tế chỉ được ghi cho hôm nay hoặc quá khứ (BR-04).');
+      setError('Giờ thực tế chỉ được ghi cho hôm nay hoặc quá khứ.');
+      return;
+    }
+    if (
+      Number.isNaN(hoursNum) ||
+      Number.isNaN(minsNum) ||
+      hoursNum < 0 ||
+      minsNum < 0
+    ) {
+      setError('Giờ và phút không được là số âm.');
       return;
     }
     if (totalHours <= 0) {
@@ -102,7 +123,7 @@ export function TimeLogModal({
 
     if (otherHours + totalHours > 24) {
       setError(
-        `Tổng giờ thực tế ngày ${workDate} đã có ${formatHours(otherHours)}. Tổng trong ngày không được vượt quá 24h (BR-03).`,
+        `Tổng giờ thực tế ngày ${formatDisplayDate(workDate)} đã có ${formatHours(otherHours)}. Tổng trong ngày không được vượt quá 24h.`,
       );
       return;
     }
@@ -144,23 +165,34 @@ export function TimeLogModal({
       onClose={onClose}
       title={editingLog ? 'Sửa nhật ký giờ' : 'Ghi giờ thực tế'}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label
+            htmlFor={`${formId}-task`}
+            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          >
             Task <span className="text-red-500">*</span>
           </label>
           <select
+            id={`${formId}-task`}
             value={taskId}
-            onChange={(e) => setTaskId(e.target.value)}
+            onChange={(e) => {
+              setTaskId(e.target.value);
+              if (error) setError('');
+            }}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
           >
             {tasks.length === 0 && <option value="">Chưa có task nào</option>}
             {tasks.map((t) => {
               const p = projectMap.get(t.projectId);
+              const dueSuffix = t.dueDate
+                ? ` (Hạn: ${formatDisplayDate(t.dueDate)})`
+                : '';
               return (
                 <option key={t.id} value={t.id}>
                   {p ? `[${p.name}] ` : ''}
                   {t.title}
+                  {dueSuffix}
                 </option>
               );
             })}
@@ -168,22 +200,29 @@ export function TimeLogModal({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label
+            htmlFor={`${formId}-date`}
+            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          >
             Ngày làm (hôm nay hoặc ghi bù ngày trước)
           </label>
           <input
+            id={`${formId}-date`}
             type="date"
             max={today}
             value={workDate}
-            onChange={(e) => setWorkDate(e.target.value)}
+            onChange={(e) => {
+              setWorkDate(e.target.value);
+              if (error) setError('');
+            }}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
           />
         </div>
 
         <div className="space-y-2">
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
             Thời lượng
-          </label>
+          </span>
           <div className="flex flex-wrap gap-2">
             {QUICK_HOURS.map((q) => (
               <button
@@ -202,25 +241,43 @@ export function TimeLogModal({
           </div>
           <div className="grid grid-cols-2 gap-3 pt-1">
             <div>
-              <span className="text-[11px] text-slate-500">Giờ</span>
+              <label
+                htmlFor={`${formId}-hours`}
+                className="text-[11px] text-slate-500"
+              >
+                Giờ
+              </label>
               <input
+                id={`${formId}-hours`}
                 type="number"
                 min="0"
                 max="24"
                 value={hoursPart}
-                onChange={(e) => setHoursPart(e.target.value)}
+                onChange={(e) => {
+                  setHoursPart(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
             </div>
             <div>
-              <span className="text-[11px] text-slate-500">Phút</span>
+              <label
+                htmlFor={`${formId}-mins`}
+                className="text-[11px] text-slate-500"
+              >
+                Phút
+              </label>
               <input
+                id={`${formId}-mins`}
                 type="number"
                 min="0"
                 max="59"
                 step="5"
                 value={minutesPart}
-                onChange={(e) => setMinutesPart(e.target.value)}
+                onChange={(e) => {
+                  setMinutesPart(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
             </div>
@@ -228,13 +285,20 @@ export function TimeLogModal({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label
+            htmlFor={`${formId}-note`}
+            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          >
             Ghi chú (tuỳ chọn)
           </label>
           <input
+            id={`${formId}-note`}
             type="text"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => {
+              setNote(e.target.value);
+              if (error) setError('');
+            }}
             placeholder="Ví dụ: Đọc xong phần lý thuyết..."
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
           />
@@ -248,7 +312,7 @@ export function TimeLogModal({
               onChange={(e) => setSwitchToDoing(e.target.checked)}
               className="rounded"
             />
-            <span>Chuyển trạng thái task từ "Chưa làm" sang "Đang làm"</span>
+            <span>Chuyển trạng thái task từ &quot;Chưa làm&quot; sang &quot;Đang làm&quot;</span>
           </label>
         )}
 

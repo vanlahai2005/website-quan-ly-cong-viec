@@ -67,6 +67,7 @@ export async function pushLocalToSupabase(userId: string): Promise<void> {
         task_id: p.taskId,
         plan_date: p.planDate,
         hours: p.hours,
+        series_id: p.seriesId ?? null,
         created_at: p.createdAt,
       })),
     );
@@ -173,6 +174,7 @@ export async function pullSupabaseToLocal(): Promise<{ count: number }> {
     taskId: r.task_id,
     planDate: r.plan_date,
     hours: r.hours,
+    seriesId: r.series_id ?? undefined,
     createdAt: r.created_at,
   }));
 
