@@ -129,7 +129,15 @@ export function WeekView({
           const dateStr = format(day, 'yyyy-MM-dd');
           const isToday = dateStr === todayStr;
           const isPast = dateStr < todayStr;
-          const dayPlans = timePlans.filter((p) => p.planDate === dateStr);
+          const dayPlans = timePlans
+            .filter((p) => p.planDate === dateStr)
+            .sort((a, b) => {
+              const ta = taskMap.get(a.taskId);
+              const tb = taskMap.get(b.taskId);
+              const pa = ta ? PRIORITY_CONFIG[ta.priority].order : 99;
+              const pb = tb ? PRIORITY_CONFIG[tb.priority].order : 99;
+              return pa - pb;
+            });
           const dayLogs = timeLogs.filter((l) => l.workDate === dateStr);
           const dayDueTasks = tasks.filter(
             (t) => t.dueDate === dateStr && t.status !== 'DONE',

@@ -7,6 +7,7 @@ import {
   Flame,
   Plus,
 } from 'lucide-react';
+import { PRIORITY_CONFIG } from '../constants/priority';
 import type {
   Project,
   Task,
@@ -69,7 +70,16 @@ export function TodayView({
     }
   }
 
-  const todayPlans = timePlans.filter((p) => p.planDate === todayStr);
+  const todayPlans = timePlans
+    .filter((p) => p.planDate === todayStr)
+    .sort((a, b) => {
+      const ta = taskMap.get(a.taskId);
+      const tb = taskMap.get(b.taskId);
+      const pa = ta ? PRIORITY_CONFIG[ta.priority].order : 99;
+      const pb = tb ? PRIORITY_CONFIG[tb.priority].order : 99;
+      if (pa !== pb) return pa - pb;
+      return a.createdAt.localeCompare(b.createdAt);
+    });
   const unfulfilledPlans = timePlans.filter((p) =>
     isPlanUnfulfilled(p, timeLogs, todayStr),
   );
@@ -181,6 +191,7 @@ export function TodayView({
               const task = taskMap.get(plan.taskId);
               if (!task) return null;
               const proj = projectMap.get(task.projectId);
+              const priority = PRIORITY_CONFIG[task.priority];
               const doneToday = loggedTodayByTask.get(task.id) ?? 0;
               return (
                 <div
@@ -189,8 +200,15 @@ export function TodayView({
                   className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-slate-300 dark:hover:border-slate-700 flex items-center justify-between gap-4 cursor-pointer"
                 >
                   <div className="min-w-0 space-y-1">
-                    <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
-                      {task.title}
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                        {task.title}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[11px] font-medium shrink-0 ${priority.badgeClass}`}
+                      >
+                        {priority.label}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       {proj && (
