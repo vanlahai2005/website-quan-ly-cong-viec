@@ -119,14 +119,11 @@ export function TodayView({
     todayStr,
   );
 
-  const dueOrPriorityTasks = sortTasks(
+  const upcomingDeadlineTasks = sortTasks(
     tasks.filter((t) => {
       if (t.status === 'DONE') return false;
       if (isTaskOverdue(t, todayStr)) return false;
-      const dueToday = t.dueDate === todayStr;
-      const highPriorityDoing =
-        t.priority === 'URGENT' || t.priority === 'HIGH';
-      return dueToday || highPriorityDoing;
+      return Boolean(t.dueDate) || t.priority === 'URGENT' || t.priority === 'HIGH';
     }),
     todayStr,
   );
@@ -334,15 +331,15 @@ export function TodayView({
       <section className="space-y-2.5">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
           <Flame className="w-4 h-4 text-orange-500" />
-          Đến hạn hôm nay &amp; Ưu tiên Khẩn cấp / Cao ({dueOrPriorityTasks.length})
+          Deadline gần nhất ({upcomingDeadlineTasks.length})
         </h2>
-        {dueOrPriorityTasks.length === 0 ? (
+        {upcomingDeadlineTasks.length === 0 ? (
           <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-            Không có task khẩn cấp, ưu tiên cao hoặc đến hạn hôm nay.
+            Không có task nào sắp đến deadline.
           </div>
         ) : (
           <div className="space-y-2">
-            {dueOrPriorityTasks.map((task) => (
+            {upcomingDeadlineTasks.map((task) => (
               <TaskCard
                 key={task.id}
                 task={task}
