@@ -12,6 +12,7 @@ import { TaskModal } from './components/TaskModal';
 import { TimeLogModal } from './components/TimeLogModal';
 import { TimePlanModal } from './components/TimePlanModal';
 import { TodayView } from './components/TodayView';
+import { WeekView } from './components/WeekView';
 import { db } from './db/database';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import type {
@@ -59,6 +60,7 @@ export function App() {
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [planModalConfig, setPlanModalConfig] = useState<{
     taskId?: string;
+    defaultPlanDate?: string;
     editingPlan?: TimePlan | null;
   }>({});
 
@@ -243,10 +245,11 @@ export function App() {
 
   const openPlanModal = (
     taskId?: string,
-    options?: { editingPlan?: TimePlan },
+    options?: { defaultPlanDate?: string; editingPlan?: TimePlan },
   ) => {
     setPlanModalConfig({
       taskId: taskId ?? selectedTaskId ?? undefined,
+      defaultPlanDate: options?.defaultPlanDate,
       editingPlan: options?.editingPlan ?? null,
     });
     setPlanModalOpen(true);
@@ -259,6 +262,20 @@ export function App() {
     : undefined;
 
   const renderMainContent = () => {
+    if (activeView.kind === 'week') {
+      return (
+        <WeekView
+          projects={allProjects}
+          tasks={tasks}
+          timePlans={timePlans}
+          timeLogs={timeLogs}
+          onSelectTask={setSelectedTaskId}
+          onOpenPlanModal={openPlanModal}
+          onOpenLogModal={openLogModal}
+        />
+      );
+    }
+
     if (activeView.kind === 'stats') {
       return (
         <StatsView
@@ -451,6 +468,7 @@ export function App() {
         tasks={tasks}
         projects={allProjects}
         defaultTaskId={planModalConfig.taskId}
+        defaultPlanDate={planModalConfig.defaultPlanDate}
         editingPlan={planModalConfig.editingPlan}
         onClose={() => setPlanModalOpen(false)}
       />

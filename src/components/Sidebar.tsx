@@ -1,6 +1,7 @@
 import {
   BarChart3,
   CalendarCheck2,
+  CalendarDays,
   Cloud,
   FolderKanban,
   LogOut,
@@ -13,6 +14,7 @@ import type { Project } from '../types/models';
 
 export type NavView =
   | { kind: 'today' }
+  | { kind: 'week' }
   | { kind: 'stats' }
   | { kind: 'settings' }
   | { kind: 'project'; projectId: string };
@@ -81,6 +83,14 @@ export function Sidebar({
         >
           <CalendarCheck2 className="w-4 h-4" />
           <span>Hôm nay</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectView({ kind: 'week' })}
+          className={navBtnClass(activeView.kind === 'week')}
+        >
+          <CalendarDays className="w-4 h-4" />
+          <span>Lịch tuần</span>
         </button>
         <button
           type="button"
