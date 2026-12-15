@@ -24,6 +24,7 @@ export interface Task {
   status: TaskStatus;
   startDate?: string; // YYYY-MM-DD
   dueDate?: string; // YYYY-MM-DD
+  dueTime?: string; // HH:mm (mặc định 23:59 nếu chỉ chọn ngày)
   estimateHours?: number;
   note?: string;
   createdAt: string;

@@ -27,6 +27,7 @@ export function TaskModal({
   const [status, setStatus] = useState<TaskStatus>('TODO');
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [dueTime, setDueTime] = useState('23:59');
   const [estimateHours, setEstimateHours] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -40,6 +41,7 @@ export function TaskModal({
       setStatus(editingTask.status);
       setStartDate(editingTask.startDate ?? '');
       setDueDate(editingTask.dueDate ?? '');
+      setDueTime(editingTask.dueTime ?? '23:59');
       setEstimateHours(
         editingTask.estimateHours !== undefined
           ? String(editingTask.estimateHours)
@@ -53,6 +55,7 @@ export function TaskModal({
       setStatus('TODO');
       setStartDate('');
       setDueDate('');
+      setDueTime('23:59');
       setEstimateHours('');
       setNote('');
     }
@@ -95,6 +98,7 @@ export function TaskModal({
         status,
         startDate: startDate || undefined,
         dueDate: dueDate || undefined,
+        dueTime: dueDate ? dueTime || '23:59' : undefined,
         estimateHours: est,
         note: note.trim() || undefined,
         updatedAt: now,
@@ -129,6 +133,7 @@ export function TaskModal({
         status,
         startDate: startDate || undefined,
         dueDate: dueDate || undefined,
+        dueTime: dueDate ? dueTime || '23:59' : undefined,
         estimateHours: est,
         note: note.trim() || undefined,
         createdAt: now,
@@ -231,7 +236,7 @@ export function TaskModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Ngày bắt đầu
@@ -246,13 +251,26 @@ export function TaskModal({
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Hạn chót
+              Ngày hạn chót
             </label>
             <input
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Giờ hạn chót
+            </label>
+            <input
+              type="time"
+              disabled={!dueDate}
+              value={dueTime}
+              onChange={(e) => setDueTime(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-50"
             />
           </div>
         </div>

@@ -5,10 +5,15 @@ import {
   Check,
   Clock,
   Edit3,
+  Pause,
+  Play,
   Plus,
+  RotateCcw,
+  Square,
   Trash2,
   X,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { PRIORITY_CONFIG, STATUS_LABELS } from '../constants/priority';
 import { db } from '../db/database';
 import type {
@@ -19,11 +24,13 @@ import type {
   TimeLog,
   TimePlan,
 } from '../types/models';
+import { formatElapsed } from '../utils/countdown';
 import {
   formatHours,
   isPlanUnfulfilled,
   isTaskOverdue,
 } from '../utils/tasklog';
+import { CountdownBadge } from './CountdownBadge';
 import { LinkManager } from './LinkManager';
 
 interface TaskDetailPanelProps {
@@ -55,6 +62,29 @@ export function TaskDetailPanel({
   onOpenLogModal,
   onOpenPlanModal,
 }: TaskDetailPanelProps) {
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [accumulatedSec, setAccumulatedSec] = useState(0);
+  const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
+  const [tickMs, setTickMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    setTimerRunning(false);
+    setAccumulatedSec(0);
+    setStartedAtMs(null);
+  }, [task?.id]);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => setTickMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
+
+  const elapsedSec =
+    accumulatedSec +
+    (timerRunning && startedAtMs !== null
+      ? Math.max(0, Math.floor((tickMs - startedAtMs) / 1000))
+      : 0);
+
   if (!task) {
     return (
       <aside className="w-88 shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-5 flex items-center justify-center text-center">
@@ -180,6 +210,82 @@ export function TaskDetailPanel({
               Quá hạn
             </span>
           )}
+          <CountdownBadge task={task} />
+        </div>
+
+        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Bấm giờ làm việc
+            </span>
+            <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
+              {formatElapsed(elapsedSec)}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {!timerRunning ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const nowMs = Date.now();
+                  setStartedAtMs(nowMs);
+                  setTickMs(nowMs);
+                  setTimerRunning(true);
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                {elapsedSec > 0 ? 'Tiếp tục' : 'Bắt đầu'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setAccumulatedSec(elapsedSec);
+                  setStartedAtMs(null);
+                  setTimerRunning(false);
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-medium hover:bg-amber-600 cursor-pointer"
+              >
+                <Pause className="w-3.5 h-3.5" />
+                Tạm dừng
+              </button>
+            )}
+            {elapsedSec > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const hours = Math.max(
+                      0.02,
+                      Math.round((elapsedSec / 3600) * 100) / 100,
+                    );
+                    setTimerRunning(false);
+                    setAccumulatedSec(0);
+                    setStartedAtMs(null);
+                    onOpenLogModal(task.id, { hours });
+                  }}
+                  title="Lưu thời gian đã bấm vào nhật ký giờ"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 cursor-pointer"
+                >
+                  <Square className="w-3 h-3" />
+                  Lưu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setAccumulatedSec(0);
+                    setStartedAtMs(null);
+                  }}
+                  title="Đặt lại đồng hồ"
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">

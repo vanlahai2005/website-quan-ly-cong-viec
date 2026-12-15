@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, Circle, Clock } from 'lucide-react';
 import { PRIORITY_CONFIG, STATUS_LABELS } from '../constants/priority';
 import type { Project, Task, TaskStatus } from '../types/models';
 import { formatHours, isTaskOverdue } from '../utils/tasklog';
+import { CountdownBadge } from './CountdownBadge';
 
 interface TaskCardProps {
   task: Task;
@@ -90,9 +91,10 @@ export function TaskCard({
                 }`}
               >
                 {overdue && <AlertTriangle className="w-3 h-3" />}
-                Hạn: {task.dueDate}
+                Hạn: {task.dueDate} {task.dueTime ?? ''}
               </span>
             )}
+            <CountdownBadge task={task} />
             {(loggedHours > 0 || task.estimateHours) && (
               <span className="inline-flex items-center gap-1">
                 <Clock className="w-3 h-3" />
