@@ -5,7 +5,6 @@ import {
   Check,
   Clock,
   Edit3,
-  Plus,
   Repeat,
   Trash2,
   X,
@@ -481,19 +480,9 @@ export function TaskDetailPanel({
           </section>
 
           <section className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Nhật ký giờ ({logs.length})
-              </h3>
-              <button
-                type="button"
-                onClick={() => onOpenLogModal(task.id)}
-                className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Ghi giờ
-              </button>
-            </div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Nhật ký giờ ({logs.length})
+            </h3>
             {sortedLogs.length === 0 ? (
               <p className="text-xs text-slate-400">Chưa ghi giờ nào.</p>
             ) : (

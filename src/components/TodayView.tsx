@@ -226,14 +226,6 @@ export function TodayView({
           </button>
           <button
             type="button"
-            onClick={() => onOpenLogModal()}
-            title="Phím tắt: L"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-950/50 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            + Ghi giờ
-          </button>
-          <button
-            type="button"
             onClick={() => onOpenPlanModal()}
             title="Phím tắt: P"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-950/50 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"

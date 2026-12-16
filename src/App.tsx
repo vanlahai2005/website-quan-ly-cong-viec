@@ -230,10 +230,6 @@ export function App() {
           activeView.kind === 'project' ? activeView.projectId : undefined,
         );
         setTaskModalOpen(true);
-      } else if (key === 'l') {
-        e.preventDefault();
-        setLogModalConfig({ taskId: selectedTaskId ?? undefined });
-        setLogModalOpen(true);
       } else if (key === 'p') {
         e.preventDefault();
         setPlanModalConfig({ taskId: selectedTaskId ?? undefined });
