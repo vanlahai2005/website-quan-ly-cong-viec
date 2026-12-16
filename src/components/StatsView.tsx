@@ -83,6 +83,9 @@ export function StatsView({
   const projectMap = new Map(visibleProjects.map((p) => [p.id, p]));
 
   const projectHours = new Map<string, { actual: number; planned: number }>();
+  for (const proj of visibleProjects) {
+    projectHours.set(proj.id, { actual: 0, planned: 0 });
+  }
   for (const log of periodLogs) {
     const t = taskMap.get(log.taskId);
     if (!t) continue;
@@ -259,7 +262,15 @@ export function StatsView({
           </p>
         ) : (
           <div className="space-y-3">
-            {[...projectHours.entries()].map(([projId, stats]) => {
+            {[...projectHours.entries()]
+              .sort(([idA, a], [idB, b]) => {
+                if (b.actual !== a.actual) return b.actual - a.actual;
+                if (b.planned !== a.planned) return b.planned - a.planned;
+                const nameA = projectMap.get(idA)?.name ?? '';
+                const nameB = projectMap.get(idB)?.name ?? '';
+                return nameA.localeCompare(nameB);
+              })
+              .map(([projId, stats]) => {
               const proj = projectMap.get(projId);
               if (!proj) return null;
               const actualPct = (stats.actual / maxProjectHours) * 100;
