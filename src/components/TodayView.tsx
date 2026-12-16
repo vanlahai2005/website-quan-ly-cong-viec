@@ -1,4 +1,4 @@
-import { addDays, format } from 'date-fns';
+import { addDays, format, subDays } from 'date-fns';
 import {
   AlertTriangle,
   CalendarCheck,
@@ -64,12 +64,17 @@ export function TodayView({
   onOpenPlanModal,
 }: TodayViewProps) {
   const [deadlineWindowDays, setDeadlineWindowDays] = useState<3 | 7 | 14>(7);
+  const [completedWindowDays, setCompletedWindowDays] = useState<3 | 7 | 14>(7);
   const [completedExpanded, setCompletedExpanded] = useState(true);
 
   const todayStr = getTodayStr();
   const todayDisplay = format(new Date(), 'dd/MM/yyyy');
   const deadlineLimitStr = format(
     addDays(new Date(), deadlineWindowDays),
+    'yyyy-MM-dd',
+  );
+  const completedSinceStr = format(
+    subDays(new Date(), completedWindowDays - 1),
     'yyyy-MM-dd',
   );
 
@@ -169,7 +174,12 @@ export function TodayView({
   );
 
   const completedTasks = [...tasks]
-    .filter((t) => t.status === 'DONE')
+    .filter((t) => {
+      if (t.status !== 'DONE') return false;
+      const dt = new Date(t.updatedAt);
+      if (Number.isNaN(dt.getTime())) return false;
+      return format(dt, 'yyyy-MM-dd') >= completedSinceStr;
+    })
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   return (
@@ -501,24 +511,43 @@ export function TodayView({
       </section>
 
       <section className="space-y-2.5">
-        <button
-          type="button"
-          onClick={() => setCompletedExpanded((v) => !v)}
-          className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 cursor-pointer"
-        >
-          {completedExpanded ? (
-            <ChevronDown className="w-4 h-4" />
-          ) : (
-            <ChevronRight className="w-4 h-4" />
-          )}
-          <CheckCircle2 className="w-4 h-4" />
-          <span>Những task đã làm ({completedTasks.length})</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setCompletedExpanded((v) => !v)}
+            className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 cursor-pointer"
+          >
+            {completedExpanded ? (
+              <ChevronDown className="w-4 h-4" />
+            ) : (
+              <ChevronRight className="w-4 h-4" />
+            )}
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Những task đã làm ({completedTasks.length})</span>
+          </button>
+
+          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-900">
+            {([3, 7, 14] as const).map((days) => (
+              <button
+                key={days}
+                type="button"
+                onClick={() => setCompletedWindowDays(days)}
+                className={`px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer ${
+                  completedWindowDays === days
+                    ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {days} ngày
+              </button>
+            ))}
+          </div>
+        </div>
 
         {completedExpanded &&
           (completedTasks.length === 0 ? (
             <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-              Chưa có task nào được đánh dấu hoàn thành.
+              Không có task nào hoàn thành trong {completedWindowDays} ngày gần đây.
             </div>
           ) : (
             <div className="space-y-2">
