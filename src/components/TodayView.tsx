@@ -3,6 +3,9 @@ import {
   AlertTriangle,
   CalendarCheck,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Edit3,
   Flame,
@@ -61,6 +64,7 @@ export function TodayView({
   onOpenPlanModal,
 }: TodayViewProps) {
   const [deadlineWindowDays, setDeadlineWindowDays] = useState<3 | 7 | 14>(7);
+  const [completedExpanded, setCompletedExpanded] = useState(true);
 
   const todayStr = getTodayStr();
   const todayDisplay = format(new Date(), 'dd/MM/yyyy');
@@ -163,6 +167,10 @@ export function TodayView({
     ),
     todayStr,
   );
+
+  const completedTasks = [...tasks]
+    .filter((t) => t.status === 'DONE')
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   return (
     <div className="space-y-6">
@@ -487,6 +495,50 @@ export function TodayView({
             ))}
           </div>
         )}
+      </section>
+
+      <section className="space-y-2.5">
+        <button
+          type="button"
+          onClick={() => setCompletedExpanded((v) => !v)}
+          className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 cursor-pointer"
+        >
+          {completedExpanded ? (
+            <ChevronDown className="w-4 h-4" />
+          ) : (
+            <ChevronRight className="w-4 h-4" />
+          )}
+          <CheckCircle2 className="w-4 h-4" />
+          <span>Những task đã làm ({completedTasks.length})</span>
+        </button>
+
+        {completedExpanded &&
+          (completedTasks.length === 0 ? (
+            <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+              Chưa có task nào được đánh dấu hoàn thành.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {completedTasks.map((task) => (
+                <div key={task.id} className="space-y-1">
+                  <TaskCard
+                    task={task}
+                    project={projectMap.get(task.projectId)}
+                    loggedHours={loggedByTask.get(task.id) ?? 0}
+                    selected={task.id === selectedTaskId}
+                    onSelect={onSelectTask}
+                    onToggleStatus={onToggleTaskStatus}
+                  />
+                  <div className="text-[11px] text-slate-400 dark:text-slate-500 pl-3">
+                    Hoàn thành lúc:{' '}
+                    {Number.isNaN(new Date(task.updatedAt).getTime())
+                      ? '—'
+                      : format(new Date(task.updatedAt), 'dd/MM/yyyy HH:mm')}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
       </section>
 
       {highPriorityNoDueTasks.length > 0 && (
