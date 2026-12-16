@@ -54,8 +54,6 @@ export function TaskModal({
 
   const [frequency, setFrequency] = useState<RecurrenceFrequency>('NONE');
   const [weekdays, setWeekdays] = useState<number[]>([]);
-  const [endMode, setEndMode] = useState<'CONTINUOUS' | 'UNTIL'>('CONTINUOUS');
-  const [untilDate, setUntilDate] = useState('');
 
   const [scopePromptOpen, setScopePromptOpen] = useState(false);
   const [futurePlanIdsToConfirm, setFuturePlanIdsToConfirm] = useState<
@@ -85,8 +83,6 @@ export function TaskModal({
       const rec = editingTask.recurrence;
       setFrequency(rec?.frequency ?? 'NONE');
       setWeekdays(rec?.weekdays ?? []);
-      setEndMode(rec?.untilDate ? 'UNTIL' : 'CONTINUOUS');
-      setUntilDate(rec?.untilDate ?? '');
     } else {
       setTitle('');
       setProjectId(defaultProjectId || projects[0]?.id || '');
@@ -99,8 +95,6 @@ export function TaskModal({
       setNote('');
       setFrequency('NONE');
       setWeekdays([]);
-      setEndMode('CONTINUOUS');
-      setUntilDate('');
     }
     setScopePromptOpen(false);
     setFuturePlanIdsToConfirm(null);
@@ -131,7 +125,6 @@ export function TaskModal({
     return {
       frequency,
       weekdays: frequency === 'WEEKLY' ? weekdays : undefined,
-      untilDate: endMode === 'UNTIL' && untilDate ? untilDate : undefined,
     };
   };
 
@@ -160,10 +153,6 @@ export function TaskModal({
     }
     if (frequency === 'WEEKLY' && weekdays.length === 0) {
       setError('Vui lòng chọn ít nhất 1 thứ trong tuần để lặp lại.');
-      return false;
-    }
-    if (frequency !== 'NONE' && endMode === 'UNTIL' && !untilDate) {
-      setError('Vui lòng chọn ngày kết thúc lặp lại.');
       return false;
     }
     return true;
@@ -541,47 +530,6 @@ export function TaskModal({
                     );
                   })}
                 </div>
-              </div>
-            )}
-
-            {frequency !== 'NONE' && (
-              <div className="flex flex-wrap items-center gap-4 text-xs pt-1">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="rec-end"
-                    checked={endMode === 'CONTINUOUS'}
-                    onChange={() => {
-                      setEndMode('CONTINUOUS');
-                      if (error) setError('');
-                    }}
-                  />
-                  <span>Lặp liên tục</span>
-                </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="rec-end"
-                    checked={endMode === 'UNTIL'}
-                    onChange={() => {
-                      setEndMode('UNTIL');
-                      if (error) setError('');
-                    }}
-                  />
-                  <span>Đến ngày</span>
-                </label>
-                {endMode === 'UNTIL' && (
-                  <input
-                    type="date"
-                    min={dueDate || getTodayStr()}
-                    value={untilDate}
-                    onChange={(e) => {
-                      setUntilDate(e.target.value);
-                      if (error) setError('');
-                    }}
-                    className="px-2 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                  />
-                )}
               </div>
             )}
           </div>
