@@ -567,7 +567,14 @@ export function TaskDetailPanel({
             ) : (
               <ul className="space-y-1.5 text-xs">
                 {sortedPlans.map((plan) => {
-                  const unfulfilled = isPlanUnfulfilled(plan, allLogs);
+                  const todayStr = getTodayStr();
+                  const isFuture = plan.planDate > todayStr;
+                  const isLogged = allLogs.some(
+                    (l) =>
+                      l.planId === plan.id ||
+                      (l.taskId === plan.taskId && l.workDate === plan.planDate),
+                  );
+                  const unfulfilled = isPlanUnfulfilled(plan, allLogs, todayStr);
                   return (
                     <li
                       key={plan.id}
@@ -587,6 +594,12 @@ export function TaskDetailPanel({
                           {unfulfilled && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300">
                               Chưa thực hiện
+                            </span>
+                          )}
+                          {!isFuture && isLogged && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                              <Check className="w-3 h-3" />
+                              Đã ghi giờ
                             </span>
                           )}
                         </div>
@@ -613,20 +626,26 @@ export function TaskDetailPanel({
                           </button>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenLogModal(task.id, {
-                            workDate: plan.planDate,
-                            hours: plan.hours,
-                            planId: plan.id,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-                      >
-                        <Check className="w-3 h-3" />
-                        {unfulfilled ? 'Ghi bù theo kế hoạch' : 'Đã làm theo kế hoạch'}
-                      </button>
+                      {isFuture ? (
+                        <div className="text-[11px] text-slate-400 dark:text-slate-500">
+                          Kế hoạch sắp tới
+                        </div>
+                      ) : !isLogged ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenLogModal(task.id, {
+                              workDate: plan.planDate,
+                              hours: plan.hours,
+                              planId: plan.id,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-[11px] font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer"
+                        >
+                          <Clock className="w-3 h-3" />
+                          {unfulfilled ? 'Ghi bù giờ' : 'Ghi giờ đã làm'}
+                        </button>
+                      ) : null}
                     </li>
                   );
                 })}

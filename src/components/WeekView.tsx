@@ -237,22 +237,24 @@ export function WeekView({
                             >
                               <Edit3 className="w-3 h-3" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onOpenLogModal(task.id, {
-                                  workDate: plan.planDate,
-                                  hours: plan.hours,
-                                  planId: plan.id,
-                                });
-                              }}
-                              title="Đã làm theo kế hoạch"
-                              aria-label="Đã làm theo kế hoạch"
-                              className="p-0.5 rounded text-emerald-600 hover:bg-emerald-500/15 cursor-pointer"
-                            >
-                              <Check className="w-3 h-3" />
-                            </button>
+                            {isToday && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenLogModal(task.id, {
+                                    workDate: plan.planDate,
+                                    hours: plan.hours,
+                                    planId: plan.id,
+                                  });
+                                }}
+                                title="Ghi giờ đã làm"
+                                aria-label="Ghi giờ đã làm"
+                                className="p-0.5 rounded text-blue-600 hover:bg-blue-500/15 cursor-pointer"
+                              >
+                                <Check className="w-3 h-3" />
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
