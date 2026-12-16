@@ -31,6 +31,7 @@ import {
   spawnNextOccurrenceIfNeeded,
 } from './utils/recurrence';
 import {
+  clearLocalUserData,
   initialSyncOnSignIn,
   pushLocalToSupabase,
 } from './utils/supabaseSync';
@@ -150,9 +151,16 @@ export function App() {
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
         const user = session?.user ?? null;
         setAuthUser(user);
+        if (event === 'SIGNED_OUT') {
+          syncInitializedRef.current = false;
+          setSelectedTaskId(null);
+          setActiveView({ kind: 'today' });
+          await clearLocalUserData();
+          return;
+        }
         if (user) {
           setSyncing(true);
           try {
@@ -181,6 +189,15 @@ export function App() {
       setSyncing(false);
     }
   }, [authUser]);
+
+  const handleSignOut = useCallback(async () => {
+    if (authUser && syncInitializedRef.current) {
+      await syncNow();
+    }
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+  }, [authUser, syncNow]);
 
   // Tự động đồng bộ mỗi khi dữ liệu local thay đổi (debounce 1.2s)
   useEffect(() => {
@@ -343,9 +360,7 @@ export function App() {
           syncing={syncing}
           onOpenAuth={() => {}}
           onSyncNow={syncNow}
-          onSignOut={async () => {
-            if (supabase) await supabase.auth.signOut();
-          }}
+          onSignOut={handleSignOut}
         />
       );
     }
@@ -462,9 +477,7 @@ export function App() {
         }}
         userEmail={authUser?.email}
         syncing={syncing}
-        onSignOut={async () => {
-          if (supabase) await supabase.auth.signOut();
-        }}
+        onSignOut={() => void handleSignOut()}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />

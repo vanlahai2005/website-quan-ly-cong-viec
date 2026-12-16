@@ -224,10 +224,35 @@ export async function pullSupabaseToLocal(): Promise<{ count: number }> {
   return { count: totalRemote };
 }
 
+const LAST_USER_KEY = 'tasklog-last-user-id';
+
+export async function clearLocalUserData(): Promise<void> {
+  await db.transaction(
+    'rw',
+    [db.projects, db.tasks, db.timePlans, db.timeLogs, db.links],
+    async () => {
+      await Promise.all([
+        db.projects.clear(),
+        db.tasks.clear(),
+        db.timePlans.clear(),
+        db.timeLogs.clear(),
+        db.links.clear(),
+      ]);
+    },
+  );
+}
+
 export async function initialSyncOnSignIn(userId: string): Promise<void> {
   if (!supabase) return;
+  const lastUserId = localStorage.getItem(LAST_USER_KEY);
+  const switchedAccount = Boolean(lastUserId && lastUserId !== userId);
+  if (switchedAccount) {
+    await clearLocalUserData();
+  }
+  localStorage.setItem(LAST_USER_KEY, userId);
+
   const { count } = await pullSupabaseToLocal();
-  if (count === 0) {
+  if (count === 0 && !switchedAccount) {
     await pushLocalToSupabase(userId);
   }
 }

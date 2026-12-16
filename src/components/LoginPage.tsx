@@ -8,7 +8,7 @@ const ADMIN_EMAIL =
 
 export function LoginPage() {
   const formId = useId();
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -87,7 +87,7 @@ export function LoginPage() {
                   setUsername(e.target.value);
                   if (error) setError('');
                 }}
-                placeholder="admin"
+                placeholder="admin hoặc admin2"
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>

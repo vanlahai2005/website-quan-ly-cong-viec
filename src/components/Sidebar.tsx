@@ -208,8 +208,8 @@ export function Sidebar({
                 <span className="truncate font-medium">
                   {syncing
                     ? 'Đang đồng bộ...'
-                    : userEmail === 'admin@tasklog.local'
-                      ? 'admin'
+                    : userEmail.endsWith('@tasklog.local')
+                      ? userEmail.replace(/@tasklog\.local$/, '')
                       : userEmail}
                 </span>
               </span>

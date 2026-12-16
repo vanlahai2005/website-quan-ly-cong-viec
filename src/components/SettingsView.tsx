@@ -101,7 +101,7 @@ export function SettingsView({
               {!isSupabaseConfigured
                 ? 'Chưa cấu hình kết nối Supabase.'
                 : userEmail
-                  ? `Đang đăng nhập: ${userEmail === 'admin@tasklog.local' ? 'admin' : userEmail}`
+                  ? `Đang đăng nhập: ${userEmail.endsWith('@tasklog.local') ? userEmail.replace(/@tasklog\.local$/, '') : userEmail}`
                   : 'Đăng nhập để đồng bộ dữ liệu lên đám mây.'}
             </p>
           </div>
