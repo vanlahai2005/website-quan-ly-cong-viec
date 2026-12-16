@@ -68,22 +68,17 @@ export function Sidebar({
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 md:bg-slate-50/70 md:dark:bg-slate-900/70 flex flex-col h-full transition-transform duration-200 md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0e2323] flex flex-col h-full transition-transform duration-200 md:static md:translate-x-0 ${
           mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
         <div className="px-4 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
-              T
+          <div>
+            <div className="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white leading-none">
+              TaskLog<span className="text-amber-400">.</span>
             </div>
-            <div>
-              <div className="font-semibold text-slate-900 dark:text-slate-100 leading-none">
-                TaskLog
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                v1.0 · Cá nhân
-              </div>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400 mt-1">
+              Quản lý &amp; Học tập
             </div>
           </div>
           <div className="flex items-center gap-1">

@@ -55,15 +55,15 @@ export function LoginPage() {
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg p-6 space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg mx-auto">
-            T
-          </div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-            TaskLog
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-6">
+        <div className="text-center space-y-1.5">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            TaskLog<span className="text-amber-400">.</span>
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400">
+            Quản lý Công việc &amp; Học tập
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-300 pt-1">
             Đăng nhập tài khoản cá nhân để tiếp tục
           </p>
         </div>

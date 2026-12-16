@@ -163,8 +163,8 @@ export function WeekView({
               key={dateStr}
               className={`rounded-xl border p-2.5 flex flex-col min-w-0 min-h-56 overflow-hidden ${
                 isToday
-                  ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/20'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40'
+                  ? 'border-blue-500 bg-blue-50/40 dark:bg-[#134242]'
+                  : 'border-slate-200 dark:border-slate-700/70 bg-white dark:bg-slate-900/85'
               }`}
             >
               <div className="flex items-start justify-between gap-1 pb-2 border-b border-slate-100 dark:border-slate-800 min-w-0">

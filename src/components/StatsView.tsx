@@ -224,7 +224,7 @@ export function StatsView({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50">
+        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             Tổng giờ thực tế
           </div>
@@ -232,7 +232,7 @@ export function StatsView({
             {formatHours(totalActual)}
           </div>
         </div>
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50">
+        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             Tổng giờ kế hoạch
           </div>
@@ -240,7 +240,7 @@ export function StatsView({
             {formatHours(totalPlanned)}
           </div>
         </div>
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50">
+        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             Tỷ lệ hoàn thành kế hoạch
           </div>
@@ -252,7 +252,7 @@ export function StatsView({
         </div>
       </div>
 
-      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-3">
+      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85 space-y-3">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           Phân bổ giờ theo Dự án / Môn học
         </h2>
@@ -319,7 +319,7 @@ export function StatsView({
         )}
       </section>
 
-      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-3">
+      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             Kế hoạch so với Thực tế theo ngày
@@ -371,7 +371,7 @@ export function StatsView({
         </div>
       </section>
 
-      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-3">
+      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85 space-y-3">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           Ước lượng so với Thực tế theo task (trong kỳ)
         </h2>

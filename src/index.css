@@ -2,6 +2,34 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  /* ForumFlashStudy Forest-Teal Neutral Scale */
+  --color-slate-50: #f2f8f7;
+  --color-slate-100: #e3f0ee;
+  --color-slate-200: #c5dedb;
+  --color-slate-300: #99c2bd;
+  --color-slate-400: #7da9a4;
+  --color-slate-500: #558580;
+  --color-slate-600: #34605c;
+  --color-slate-700: #1f4f4d;
+  --color-slate-800: #184140;
+  --color-slate-900: #103232;
+  --color-slate-950: #0c1717;
+
+  /* ForumFlashStudy Mint-Teal Primary Accent */
+  --color-blue-50: #effcf9;
+  --color-blue-100: #cbf7ee;
+  --color-blue-200: #99eee0;
+  --color-blue-300: #5eead4;
+  --color-blue-400: #2dd4bf;
+  --color-blue-500: #14b8a6;
+  --color-blue-600: #0f766e;
+  --color-blue-700: #115e59;
+  --color-blue-800: #134e4a;
+  --color-blue-900: #0f3d3a;
+  --color-blue-950: #082726;
+}
+
 @layer base {
   html,
   body,
@@ -10,8 +38,22 @@
   }
 
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-      sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont,
+      'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+
+  .dark ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .dark ::-webkit-scrollbar-track {
+    background: #0c1717;
+  }
+
+  .dark ::-webkit-scrollbar-thumb {
+    background: #1f4f4d;
+    border-radius: 9999px;
   }
 }

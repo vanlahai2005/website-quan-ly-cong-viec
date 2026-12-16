@@ -42,7 +42,8 @@ export function App() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    return localStorage.getItem('tasklog-theme') === 'dark' ? 'dark' : 'light';
+    const saved = localStorage.getItem('tasklog-theme-v2');
+    return saved === 'light' ? 'light' : 'dark';
   });
 
   // Modals state
@@ -98,7 +99,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('tasklog-theme', theme);
+    localStorage.setItem('tasklog-theme-v2', theme);
   }, [theme]);
 
   useEffect(() => {
@@ -443,10 +444,9 @@ export function App() {
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
-              T
-            </div>
-            <span className="font-semibold text-sm">TaskLog</span>
+            <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white">
+              TaskLog<span className="text-amber-400">.</span>
+            </span>
           </div>
         </div>
         <button

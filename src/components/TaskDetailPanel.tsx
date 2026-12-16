@@ -252,7 +252,7 @@ export function TaskDetailPanel({
         className="fixed inset-0 z-30 bg-slate-900/40 xl:hidden"
         onClick={onClose}
       />
-      <aside className="fixed inset-y-0 right-0 z-40 w-full max-w-sm shadow-2xl xl:static xl:w-88 xl:max-w-none xl:shadow-none shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-col h-full overflow-y-auto overflow-x-hidden">
+      <aside className="fixed inset-y-0 right-0 z-40 w-full max-w-sm shadow-2xl xl:static xl:w-88 xl:max-w-none xl:shadow-none shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e2323] flex flex-col h-full overflow-y-auto overflow-x-hidden">
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             {project && (

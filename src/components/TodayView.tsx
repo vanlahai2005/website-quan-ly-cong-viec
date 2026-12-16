@@ -174,15 +174,18 @@ export function TodayView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+      <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-gradient-to-br from-blue-50/80 to-white dark:from-[#123c3c] dark:to-[#0f2b2b] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-            Hôm nay — {todayDisplay}
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400 mb-1">
+            Nhịp độ hôm nay
+          </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+            Hôm nay — <span className="text-blue-600 dark:text-blue-400">{todayDisplay}</span>
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>
               Kế hoạch:{' '}
-              <strong className="text-slate-800 dark:text-slate-200">
+              <strong className="text-slate-900 dark:text-white">
                 {formatHours(plannedHoursRemaining)}
               </strong>
               {totalPlannedHoursAll > plannedHoursRemaining && (
@@ -194,7 +197,7 @@ export function TodayView({
             <span>·</span>
             <span>
               Đã làm:{' '}
-              <strong className="text-blue-600 dark:text-blue-400">
+              <strong className="text-amber-600 dark:text-amber-400">
                 {formatHours(loggedHoursToday)}
               </strong>
             </span>
@@ -206,7 +209,7 @@ export function TodayView({
             type="button"
             onClick={onOpenNewTask}
             title="Phím tắt: N"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-500 cursor-pointer shadow-xs"
           >
             <Plus className="w-4 h-4" />
             Task
@@ -215,7 +218,7 @@ export function TodayView({
             type="button"
             onClick={() => onOpenLogModal()}
             title="Phím tắt: L"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-950/50 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             + Ghi giờ
           </button>
@@ -223,7 +226,7 @@ export function TodayView({
             type="button"
             onClick={() => onOpenPlanModal()}
             title="Phím tắt: P"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-950/50 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             + Kế hoạch
           </button>
@@ -273,7 +276,7 @@ export function TodayView({
                 <div
                   key={task.id}
                   onClick={() => onSelectTask(task.id)}
-                  className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer space-y-2.5"
+                  className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/70 bg-white dark:bg-slate-900/85 hover:border-blue-400/60 dark:hover:border-blue-400/60 cursor-pointer space-y-2.5 transition-colors"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="min-w-0 space-y-1 flex-1">

@@ -49,10 +49,10 @@ export function TaskCard({
       }}
       className={`w-full text-left p-3.5 rounded-xl border transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 ${
         selected
-          ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30'
+          ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-900/40'
           : overdue
-            ? 'border-red-300 dark:border-red-900/60 bg-red-50/30 dark:bg-red-950/15 hover:border-red-400'
-            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-slate-300 dark:hover:border-slate-700'
+            ? 'border-red-300 dark:border-red-900/60 bg-red-50/30 dark:bg-red-950/25 hover:border-red-400'
+            : 'border-slate-200 dark:border-slate-700/70 bg-white dark:bg-slate-900/85 hover:border-slate-300 dark:hover:border-blue-400/50'
       }`}
     >
       <div className="flex items-start gap-3 min-w-0 flex-1">

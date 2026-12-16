@@ -90,7 +90,7 @@ export function SettingsView({
         Cài đặt &amp; Sao lưu
       </h1>
 
-      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-3">
+      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -151,7 +151,7 @@ export function SettingsView({
         </div>
       )}
 
-      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-3">
+      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85 space-y-3">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           Sao lưu &amp; Khôi phục dữ liệu
         </h2>
@@ -202,7 +202,7 @@ export function SettingsView({
         {error && <p className="text-xs text-red-500">{error}</p>}
       </section>
 
-      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             Giao diện hiển thị
@@ -231,7 +231,7 @@ export function SettingsView({
       </section>
 
       {archivedProjects.length > 0 && (
-        <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 space-y-3">
+        <section className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/85 space-y-3">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             Dự án / Môn học đã lưu trữ ({archivedProjects.length})
           </h2>
